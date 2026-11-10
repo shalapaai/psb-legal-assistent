@@ -1,0 +1,62 @@
+[
+  {
+    "file": "allowed-requirements.txt",
+    "bytes": 463,
+    "sha256": "54e0542fa9f9917d39c51ecf80ea3077b2135eb924ac7328dfad6aa5e3780b12"
+  },
+  {
+    "file": "alpha-roadmap.csv",
+    "bytes": 44643,
+    "sha256": "1f249c9d1aeb5e7525cc8ace3e2a16def83a8044a5ea009293cededb2af83799"
+  },
+  {
+    "file": "alpha-roadmap.xlsx",
+    "bytes": 220962,
+    "sha256": "416de7e36aa3f38cc15d0053ff43ba2ea3e4979f6c7c9d3e8b61f786ae9f8d39"
+  },
+  {
+    "file": "case.pdf",
+    "bytes": 3049049,
+    "sha256": "fc408872996fe3db396acbcdebd03628fd153153108c662f137a198184ed506f"
+  },
+  {
+    "file": "case.txt",
+    "bytes": 46882,
+    "sha256": "414e7ad78012de155240083a7e1309485b0ce37d3549c42e73eeef73cd88ee77"
+  },
+  {
+    "file": "demo_output.csv",
+    "bytes": 8413,
+    "sha256": "cf73e808c2c0071e616c61a965b8cd01713b62d150ec1c9c1c2c7dcb3206115b"
+  },
+  {
+    "file": "demo_questions.csv",
+    "bytes": 4469,
+    "sha256": "e922cee1e155ed23f9f1c8f9758e396ed0e72e4309343dffe33824139bbf1423"
+  },
+  {
+    "file": "knowledge-base.zip",
+    "bytes": 83695,
+    "sha256": "cea8ef2c8f6c8b9f498efacf705b97bf3da53cc78f366f9b1fef7a6de66327e0"
+  },
+  {
+    "file": "sample_submission.zip",
+    "bytes": 6832,
+    "sha256": "99227787858dd5106b1902d5c44ae2399f37efb63beae20683fe467f898d640f"
+  },
+  {
+    "file": "team-notes.md",
+    "bytes": 2778,
+    "sha256": "ea2d2415595fb840268fd0d5e584cbc02c5d41c9a3c67387645a5cf310dcc714"
+  },
+  {
+    "file": "technical-regulations.docx",
+    "bytes": 125885,
+    "sha256": "1d8f9631625f0d4dd821c2298ffabc2a18a49f92aea989b83172f67825fafeed"
+  },
+  {
+    "file": "technical-regulations.txt",
+    "bytes": 15642,
+    "sha256": "11bf7862477d1b9a23c69f852a7ff74690e35e7de4cae80bfe043b5b8b491406"
+  }
+]
