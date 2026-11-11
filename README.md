@@ -20,6 +20,7 @@ Python-ядро и одинаковые контракты. Готовы кар�
 - [Юридические проверки: 18 demo и 36 новых кейсов](eval/README.md).
 - [Приёмка R01–R42 и журнал сабмитов](docs/acceptance-checklist.md).
 - [Риски и открытые вопросы](docs/open-questions.md).
+- [Быстрый прогон без сети и ключей](docs/local-check.md).
 - [Как запускать проверки](docs/development.md).
 - [Как брать задачи и делать PR](docs/contributing.md).
 - [Макеты и состояния интерфейса](docs/ux.md).

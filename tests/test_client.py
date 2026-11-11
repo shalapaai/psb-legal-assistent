@@ -341,5 +341,40 @@ class ClientTests(unittest.TestCase):
         self.assertLessEqual(peak, self.settings.max_workers)
 
 
+
+
+class ScriptedProxyTests(unittest.TestCase):
+    def test_reusable_failure_scenarios_and_retry_counts(self):
+        from tests.fake_proxy import FakeProxy
+
+        for steps, error, calls in [
+            (['empty'], ProtocolError, 1), ([401], AuthenticationError, 1),
+            ([429, 429, 429], RequestError, 3),
+            ([500, 502, 503], RequestError, 3),
+        ]:
+            with self.subTest(steps=steps):
+                fake = FakeProxy(steps)
+                settings = Settings.from_env(ENV | {'LLM_RETRY_BASE_SECONDS': '0'})
+                with ProxyClient(settings, transport=fake.transport, clock=fake.clock,
+                                 sleep=fake.clock.sleep) as client:
+                    with self.assertRaises(error):
+                        client.complete(MESSAGES)
+                self.assertEqual(fake.calls, calls)
+                self.assertFalse(fake.steps)
+
+    def test_reusable_proxy_recovers_without_real_sleep(self):
+        from tests.fake_proxy import FakeProxy
+
+        for step in (429, 500, 502, 503):
+            with self.subTest(step=step):
+                fake = FakeProxy([step, 'success'], text='Синтетический ответ')
+                settings = Settings.from_env(ENV | {'LLM_RETRY_BASE_SECONDS': '0'})
+                with ProxyClient(settings, transport=fake.transport, clock=fake.clock,
+                                 sleep=fake.clock.sleep) as client:
+                    self.assertEqual(client.complete(MESSAGES).text, 'Синтетический ответ')
+                self.assertEqual(fake.calls, 2)
+                self.assertEqual(fake.clock.delays, [1.0] if step == 429 else [])
+
+
 if __name__ == "__main__":
     unittest.main()
