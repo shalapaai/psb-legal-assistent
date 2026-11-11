@@ -14,7 +14,7 @@ Smoke проверяет структуру, зависимости, импор�
 
 ## Состав и сборка
 
-В artifacts/submission.zip ровно шесть корневых файлов:
+В artifacts/submission.zip ровно семь корневых файлов:
 
 ```text
 solution.py
@@ -22,6 +22,7 @@ legal_contracts.py
 legal_engine.py
 legal_config.py
 legal_client.py
+legal_loader.py
 requirements.txt
 ```
 
