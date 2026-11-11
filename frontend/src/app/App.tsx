@@ -85,7 +85,7 @@ export function App() {
       </main>
       <footer className="composer-area"><form className="composer" onSubmit={event => { event.preventDefault(); submit() }}>
         <label className="sr-only" htmlFor="question">Ваш юридический вопрос</label>
-        <textarea ref={input} id="question" rows={2} placeholder="Задайте юридический вопрос…" value={draft}
+        <textarea ref={input} id="question" rows={2} maxLength={12000} placeholder="Задайте юридический вопрос…" value={draft}
           onChange={event => setDraft(event.target.value)} onKeyDown={event => {
             if (event.key === 'Enter' && !event.shiftKey && !event.nativeEvent.isComposing && event.keyCode !== 229) {
               event.preventDefault(); submit()

@@ -90,3 +90,24 @@ for (const fault of ['bad response', 'missing source']) {
     await expect(page.getByRole('article')).not.toContainText('450 000')
   })
 }
+
+
+test('long conversation stays within the UTF-8 request budget', async ({ page }) => {
+  const sizes: number[] = []
+  await page.route('**/api/questions', route => {
+    const body = route.request().postDataJSON()
+    sizes.push(Buffer.byteLength(route.request().postData()!, 'utf8'))
+    const answer = response(body.request_id)
+    answer.answer_text = 'я'.repeat(9000)
+    return route.fulfill({ json: answer })
+  })
+  await sources(page)
+  await page.goto('/')
+  for (let i = 1; i <= 10; i++) {
+    await submit(page, 'Вопрос ' + i)
+    await expect(page.getByRole('article')).toHaveCount(i)
+  }
+  expect(sizes).toHaveLength(10)
+  expect(Math.max(...sizes)).toBeLessThanOrEqual(100_000)
+  await expect(page.getByRole('heading', { name: 'Не удалось получить ответ' })).toHaveCount(0)
+})

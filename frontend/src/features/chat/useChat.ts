@@ -61,8 +61,12 @@ export function useChat(scenario: string) {
       ? [{ role: 'user' as const, content: turn.query.question },
         { role: 'assistant' as const, content: turn.answer.answer_text }]
       : [])
-    void request({ request_id: crypto.randomUUID(), question: question.trim(),
-      history, event_date: null, document_ids: [] }, false)
+    const query: Query = { request_id: crypto.randomUUID(), question: question.trim(),
+      history, event_date: null, document_ids: [] }
+    while (query.history.length && new TextEncoder().encode(JSON.stringify(query)).length > 100_000) {
+      query.history.splice(0, 2)
+    }
+    void request(query, false)
   }
 
   return { turns, send, retry: (query: Query) => void request(query, true), cancel, reset,

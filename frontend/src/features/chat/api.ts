@@ -34,7 +34,7 @@ export function createChatApi(): ChatApi {
           || typeof answer.answer_text !== 'string' || !answer.answer_text.trim()
           || !Array.isArray(answer.claims) || !Array.isArray(answer.sources)
           || !Array.isArray(answer.missing_information)) throw new Error('Invalid answer')
-        if (answer.answer_text.length > 10_000
+        if (Array.from(answer.answer_text).length > 10_000
           || answer.missing_information.some(item => typeof item !== 'string')
           || !(answer.reason === null || typeof answer.reason === 'string')
           || !(answer.clarification_question === null || typeof answer.clarification_question === 'string')

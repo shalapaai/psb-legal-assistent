@@ -28,6 +28,8 @@ class RecordingClient:
 
     def complete(self, messages, *, deadline=None):
         payload = json.loads(messages[1]['content'])
+        if 'claims' in payload:
+            return SimpleNamespace(text=json.dumps({'supported': [True] * len(payload['claims'])}))
         self.calls.append(payload)
         selected = next((p for p in payload['context'] if '4.3' in (p['locator'] or '')),
                         payload['context'][0])

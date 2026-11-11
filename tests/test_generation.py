@@ -27,6 +27,9 @@ class FixtureClient:
 
     def complete(self, messages, *, deadline=None):
         self.calls.append((messages, deadline))
+        if messages[0]['content'].startswith('ПРОВЕРКА ВЫВОДОВ'):
+            payload = json.loads(messages[1]['content'])
+            return SimpleNamespace(text=json.dumps({'supported': [True] * len(payload['claims'])}))
         return SimpleNamespace(text=self.text)
 
 
@@ -61,7 +64,7 @@ class GenerationTests(unittest.TestCase):
                 result = self.generate(client)
                 self.assertEqual(result.status.value, name)
                 self.assertEqual(result.request_id, "001")
-                self.assertEqual(len(client.calls), 1)
+                self.assertEqual(len(client.calls), 2 if result.claims else 1)
                 result.validate_for(self.query, self.documents, self.lookup)
                 self.assertEqual(result.to_submission_row()["answer"], result.to_dict()["answer_text"])
                 self.assertEqual(result.answer_text, render_answer(result, self.documents, self.lookup))
@@ -158,12 +161,12 @@ class GenerationTests(unittest.TestCase):
         self.assertNotIn("provider-secret", result.to_json())
         self.assertEqual(result.status, AnswerStatus.TECHNICAL_ERROR)
 
-    def test_empty_context_reports_missing_context_without_calling_model(self):
-        client = FixtureClient("must not be called")
+    def test_empty_context_can_be_classified_without_legal_claims(self):
+        client = FixtureClient(json.dumps(self.draft("insufficient_evidence")))
         result = self.generate(client, passages=[])
         self.assertEqual(result.status, AnswerStatus.INSUFFICIENT_EVIDENCE)
-        self.assertIn("поиск", result.answer_text)
-        self.assertEqual(client.calls, [])
+        self.assertIn("Не установлено", result.answer_text)
+        self.assertEqual(len(client.calls), 1)
         self.assertNotIn("в базе нет", result.answer_text.lower())
 
     def test_renderer_includes_missing_information_and_question_in_csv_text(self):
@@ -181,7 +184,7 @@ class GenerationTests(unittest.TestCase):
         text = render_answer(changed, self.documents, self.lookup)
         self.assertNotIn("Произвольный", text)
         self.assertEqual(text, result.answer_text)
-        self.assertEqual(len(client.calls), 1)
+        self.assertEqual(len(client.calls), 2 if result.claims else 1)
         with self.assertRaises(ValueError):
             render_answer(result, {}, self.lookup)
 
@@ -212,14 +215,16 @@ class GenerationTests(unittest.TestCase):
         requests = []
         def handler(request):
             requests.append(json.loads(request.content))
+            checking = requests[-1]['messages'][0]['content'].startswith('ПРОВЕРКА ВЫВОДОВ')
             return httpx.Response(200, json={
-                "choices": [{"message": {"content": json.dumps(self.draft())}, "finish_reason": "stop"}],
+                "choices": [{"message": {"content": json.dumps({"supported": [True]} if checking else self.draft())}, "finish_reason": "stop"}],
             })
         settings = Settings(base_url="http://proxy.invalid/v1", api_key="test-only-key", model="platform-model", max_retries=0)
         with ProxyClient(settings, transport=httpx.MockTransport(handler)) as client:
             result = self.generate(client)
         self.assertEqual(result.status, AnswerStatus.ANSWERED)
-        self.assertEqual(requests[0]["model"], "platform-model")
+        self.assertEqual(len(requests), 2)
+        self.assertTrue(all(r["model"] == "platform-model" for r in requests))
         self.assertEqual(requests[0]["messages"][0]["content"], SYSTEM_PROMPT)
 
 
