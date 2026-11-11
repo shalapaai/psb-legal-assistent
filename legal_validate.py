@@ -62,7 +62,7 @@ def _decode(
                 sources.append(Evidence(pid, passage.document_id, passage.text))
                 used.add(pid)
         claims.append(claim)
-    # This local draft is validated and rendered before it leaves generate_answer.
+    # This structured draft is validated before the caller renders a public answer.
     body = "\n".join(claim.text for claim in claims) or data["clarification_question"] or data["reason"] or "Недостаточно подтверждающих сведений."
     return Answer(
         request_id=query.request_id, status=status, answer_text=body,
@@ -70,7 +70,6 @@ def _decode(
         missing_information=tuple(data["missing_information"]),
         clarification_question=data["clarification_question"], reason=data["reason"],
     )
-
 
 
 def validate_answer(
