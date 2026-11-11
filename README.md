@@ -12,6 +12,7 @@ Python-ядро и одинаковые контракты. Готовы кар�
 - [Архитектура и зоны кода](docs/architecture.md).
 - [Единые контракты v0.2 и состояния ответа](docs/contracts.md).
 - [Генерация по контексту и вывод ответа](docs/generation.md).
+- [Проверка черновиков и оснований](docs/validation.md).
 - [Настройки, прокси и ограничения доступа](docs/proxy.md).
 - [Сборка ZIP и CI](docs/submission.md).
 - [BM25-поиск и оценка baseline](docs/search.md).
