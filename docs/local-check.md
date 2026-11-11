@@ -23,11 +23,11 @@ ProxyClient → httpx.MockTransport → структурированный Answe
 
 | Сценарий | Ответ подменного HTTP API | Ожидаемое поведение |
 | --- | --- | --- |
-| success | 200 с корректным JSON-черновиком внутри chat/completions | answered, два вызова (черновик + проверка), утверждения совпадают с фикстурой, источники проверяются по оригиналу |
+| success | 200 с корректным JSON-черновиком внутри chat/completions | answered, утверждения совпадают с фикстурой, источники проверяются по оригиналу |
 | empty | 200 с пустым content | technical_error, один вызов |
 | unauthorized | 401 | technical_error, один вызов без повторов |
-| rate_limit_recovery | 429 с Retry-After: 1, затем успех | answered, три вызова включая проверку, виртуальная пауза ровно 1 секунда |
-| server_error_recovery | 503, затем успех | answered, три вызова включая проверку |
+| rate_limit_recovery | 429 с Retry-After: 1, затем успех | answered, два вызова, виртуальная пауза ровно 1 секунда |
+| server_error_recovery | 503, затем успех | answered, два вызова |
 | server_error_exhausted | 500, 502, 503 | technical_error после трёх вызовов: первая попытка + два повтора |
 
 Повторы выполняет клиент, а не подменный прокси. FakeClock заменяет ожидания:

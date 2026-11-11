@@ -1,8 +1,6 @@
 import { useEffect, useRef, useState } from 'react'
-import { scenarioNames, scenarios } from '../mocks/catalog'
+import { catalog, scenarioNames, scenarios } from '../mocks/catalog'
 import { fixtureMode } from '../features/chat/api'
-import { apiMode } from '../shared/api/config'
-import { sourceCatalog } from '../shared/api/sources'
 import { useChat } from '../features/chat/useChat'
 import { AnswerCard } from '../features/chat/AnswerCard'
 import { DocumentViewer } from '../features/document-viewer/DocumentViewer'
@@ -16,7 +14,6 @@ export function App() {
   const input = useRef<HTMLTextAreaElement>(null)
   const end = useRef<HTMLDivElement>(null)
   const selected = scenarios.find(item => item.name === scenario)!
-  const catalog = sourceCatalog()
 
   useEffect(() => { end.current?.scrollIntoView({ block: 'end' }) }, [chat.turns])
 
@@ -49,25 +46,25 @@ export function App() {
     <aside className="sidebar" aria-label="Рабочая область">
       <a className="brand" href="./" aria-label="ПСБ — главная"><span className="brand-symbol" aria-hidden="true">П</span><span>ПСБ<span className="brand-divider">/</span><small>Право</small></span></a>
       <button className="new-chat" onClick={() => { chat.reset(); setSource(null); setDraft(''); input.current?.focus() }}><span aria-hidden="true">＋</span> Новый диалог</button>
-      {fixtureMode && <div className="scenario-label">ПРИМЕРЫ ДЛЯ ПРОСМОТРА</div>}
-      {fixtureMode && <nav className="scenario-nav" aria-label="Примеры ответов">
+      <div className="scenario-label">ПРИМЕРЫ ДЛЯ ПРОСМОТРА</div>
+      <nav className="scenario-nav" aria-label="Примеры ответов">
         {scenarios.map(item => <button key={item.name} aria-current={scenario === item.name ? 'true' : undefined}
           onClick={() => choose(item.name)}><span className={`nav-dot dot-${item.answer.status}`} aria-hidden="true" />{scenarioNames[item.name]}</button>)}
-      </nav>}
+      </nav>
       <div className="sidebar-bottom"><span className="workspace-monogram" aria-hidden="true">ЮО</span><div>Юридический отдел<small>Рабочая область</small></div></div>
     </aside>
     <div className="workspace">
       <header className="topbar"><div><span className="eyebrow">РАБОТА С ДОКУМЕНТАМИ</span><h1>Юридический ассистент</h1></div>
-        <span className={`mode-badge ${apiMode === 'unconfigured' ? 'mode-disabled' : ''}`}><span aria-hidden="true" />{fixtureMode ? 'Демонстрация' : apiMode === 'live' ? 'По документам базы' : 'Сервис не подключён'}</span></header>
+        <span className={`mode-badge ${fixtureMode ? '' : 'mode-disabled'}`}><span aria-hidden="true" />{fixtureMode ? 'Демонстрация' : 'Сервис не подключён'}</span></header>
       <div className="mode-notice" role="note"><span aria-hidden="true">ⓘ</span>
-        {fixtureMode ? 'Ответы подготовлены заранее. Выберите пример: текст вопроса не меняет демонстрационный ответ.' : apiMode === 'live' ? 'Ответы формируются по предоставленной базе знаний. Проверяйте основания и применимость документов.' : 'Сервис ответов ещё не подключён. Демонстрационные ответы отключены.'}</div>
+        {fixtureMode ? 'Ответы подготовлены заранее. Выберите пример: текст вопроса не меняет демонстрационный ответ.' : 'Сервис ответов ещё не подключён. Демонстрационные ответы отключены.'}</div>
       <main id="main-content" className={`chat-content ${chat.turns.length ? 'has-conversation' : ''}`}>
         {!chat.turns.length && <section className="welcome" aria-labelledby="welcome-title">
           <div className="welcome-emblem" aria-hidden="true"><svg width="31" height="34" viewBox="0 0 31 34" fill="none"><path d="M15.5 2v27M5 8h21M7 8l-5 11h10L7 8Zm17 0-5 11h10L24 8ZM9 32h13" stroke="currentColor" strokeWidth="1.6" strokeLinecap="round" strokeLinejoin="round" /></svg></div>
           <span className="eyebrow">ПОЛОЖЕНИЯ. ОСНОВАНИЯ. ВЫВОДЫ.</span>
           <h2 id="welcome-title">Разберём ваш<br />юридический вопрос.</h2>
           <p>Условия договоров, внутренние регламенты и нормы права.<br className="desktop-break" /> Ответы с положениями, которые можно проверить.</p>
-          <div className="selected-example"><span className="example-label">{fixtureMode ? 'ВЫБРАННЫЙ ПРИМЕР' : 'ПРИМЕР ВОПРОСА'}</span><h3>{fixtureMode ? scenarioNames[scenario] : 'Условия договора аренды'}</h3>
+          <div className="selected-example"><span className="example-label">ВЫБРАННЫЙ ПРИМЕР</span><h3>{scenarioNames[scenario]}</h3>
             <button className="example-question" onClick={() => { setDraft(selected.query.question); input.current?.focus() }}>{selected.query.question}<span aria-hidden="true">↗</span></button>
           </div>
           <div className="welcome-footnote"><span aria-hidden="true">⌑</span> Основания остаются рядом с каждым ответом</div>
@@ -75,7 +72,7 @@ export function App() {
         <div className="conversation" aria-label="Текущий диалог" aria-live="polite" aria-relevant="additions text">
           {chat.turns.map(turn => <section className="turn" key={turn.query.request_id}>
             <div className="user-message"><span className="message-author">ВЫ</span><p>{turn.query.question}</p></div>
-            {turn.state === 'loading' && <div className="loading-state" role="status"><span className="loading-dots" aria-hidden="true">•••</span><div>{fixtureMode ? 'Готовим демонстрационный ответ' : 'Готовим ответ по документам'}<small>Можно отменить ожидание</small></div><button onClick={chat.cancel}>Отменить</button></div>}
+            {turn.state === 'loading' && <div className="loading-state" role="status"><span className="loading-dots" aria-hidden="true">•••</span><div>Готовим демонстрационный ответ<small>Можно отменить ожидание</small></div><button onClick={chat.cancel}>Отменить</button></div>}
             {turn.state === 'cancelled' && <div className="cancelled-state">Ожидание отменено. Вопрос сохранён.<button className="text-action" onClick={() => chat.retry(turn.query)}>Повторить вопрос</button></div>}
             {turn.answer && <AnswerCard answer={turn.answer} retry={() => chat.retry(turn.query)} continueChat={() => input.current?.focus()}
               openSource={(reference, trigger) => setSource({ reference, trigger })} />}
@@ -85,7 +82,7 @@ export function App() {
       </main>
       <footer className="composer-area"><form className="composer" onSubmit={event => { event.preventDefault(); submit() }}>
         <label className="sr-only" htmlFor="question">Ваш юридический вопрос</label>
-        <textarea ref={input} id="question" rows={2} maxLength={12000} placeholder="Задайте юридический вопрос…" value={draft}
+        <textarea ref={input} id="question" rows={2} placeholder="Задайте юридический вопрос…" value={draft}
           onChange={event => setDraft(event.target.value)} onKeyDown={event => {
             if (event.key === 'Enter' && !event.shiftKey && !event.nativeEvent.isComposing && event.keyCode !== 229) {
               event.preventDefault(); submit()

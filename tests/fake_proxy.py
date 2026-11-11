@@ -1,7 +1,6 @@
 """Scripted HTTP proxy for development only; never included in runtime ZIP."""
 
 from collections import deque
-import json
 
 import httpx
 
@@ -46,12 +45,8 @@ class FakeProxy:
         if isinstance(step, int):
             return httpx.Response(step, json={'error': 'synthetic failure'},
                                   headers={'Retry-After': '1'} if step == 429 else {})
-        payload = json.loads(request.content)
-        text = self.text
-        if payload['messages'][0]['content'].startswith('ПРОВЕРКА ВЫВОДОВ'):
-            text = json.dumps({'supported': [True] * len(json.loads(payload['messages'][1]['content'])['claims'])})
         return httpx.Response(200, json={
-            'choices': [{'message': {'content': '' if step == 'empty' else text},
+            'choices': [{'message': {'content': '' if step == 'empty' else self.text},
                          'finish_reason': 'stop'}],
             'usage': {'prompt_tokens': 10, 'completion_tokens': 5, 'total_tokens': 15},
         })

@@ -2,7 +2,6 @@
 
 from collections.abc import Mapping, Sequence
 from typing import Protocol
-import re
 
 from legal_contracts import Answer, Document, Passage, Query
 from legal_generation import Completer, generate_answer
@@ -44,47 +43,10 @@ class RetrievalEngine:
         self._documents = {d.document_id: d for d in documents}
         self._client = client
         self._top_k = top_k
-        self._passage_count = max(1, len(passages))
-        self._passages = tuple(passages)
-        short = [Passage('discovery-' + d.document_id, d.document_id, d.text, 0, len(d.text))
-                 for d in documents if len(d.text) <= 12_000]
-        self._discovery = SearchIndex(documents, short)
 
-    def answer(self, query: Query, *, deadline: float | None = None) -> Answer:
+    def answer(self, query: Query) -> Answer:
+        # History belongs only to this Query; never retain previous request state.
         search_text = '\n'.join([m.content for m in query.history] + [query.question])
-        if any(did not in self._documents for did in query.document_ids):
-            raise ValueError('Неизвестный document_id')
-        limit = self._passage_count if query.document_ids else self._top_k
-        hits = self._index.search(search_text, top_k=limit)
-        if query.document_ids:
-            hits = tuple(hit for hit in hits if hit.document_id in query.document_ids)[:self._top_k]
-        from legal_search import document_numbers
-
-        selected = [self._index.passage(h.passage_id) for h in hits]
-        chosen = {p.document_id for p in selected}
-        # Document-level scoring prevents repeated contract headers from hiding
-        # a short normative document whose decisive clause has different inflection.
-        chosen.update(hit.document_id for hit in self._discovery.search(search_text, top_k=3)
-                      if not query.document_ids or hit.document_id in query.document_ids)
-        numbers = set().union(*(document_numbers(self._documents[did].source_name) for did in chosen))
-        families = {re.split(r'\bред(?:акция)?\b', self._documents[did].source_name.casefold())[0]
-                    for did in chosen if re.search(r'\bред(?:акция)?\b', self._documents[did].source_name.casefold())}
-        for document in self._documents.values():
-            family = re.split(r'\bред(?:акция)?\b', document.source_name.casefold())[0]
-            if numbers & document_numbers(document.source_name) or family in families:
-                chosen.add(document.document_id)
-        # Short documents retain all exceptions, dates and amendment scope. Long
-        # laws stay passage-based; no source is clipped or relabelled as current.
-        used = {p.passage_id for p in selected}
-        size = sum(len(p.text) for p in selected)
-        for passage in self._passages:
-            document = self._documents[passage.document_id]
-            if (passage.document_id in chosen and len(document.text) <= 12_000
-                    and passage.passage_id not in used
-                    and (not query.document_ids or passage.document_id in query.document_ids)
-                    and size + len(passage.text) <= 32_000):
-                selected.append(passage)
-                used.add(passage.passage_id)
-                size += len(passage.text)
-        selected = tuple(selected)
-        return answer(query, client=self._client, documents=self._documents, passages=selected, deadline=deadline)
+        hits = self._index.search(search_text, top_k=self._top_k)
+        selected = tuple(self._index.passage(h.passage_id) for h in hits)
+        return answer(query, client=self._client, documents=self._documents, passages=selected)

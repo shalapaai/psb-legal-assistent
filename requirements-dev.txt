@@ -1,4 +1,3 @@
 -r requirements.txt
 # Development-only linter, adapted from Alpha's installed toolchain; not in ZIP.
 ruff==0.7.4
--r web/api/requirements.txt

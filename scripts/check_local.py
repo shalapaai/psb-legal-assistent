@@ -33,11 +33,11 @@ def run_checks():
         'LLM_MAX_RETRIES': '2', 'LLM_RETRY_BASE_SECONDS': '0',
     })
     scenarios = [
-        ('success', ['success', 'success'], 'answered', 2),
+        ('success', ['success'], 'answered', 1),
         ('empty', ['empty'], 'technical_error', 1),
         ('unauthorized', [401], 'technical_error', 1),
-        ('rate_limit_recovery', [429, 'success', 'success'], 'answered', 3),
-        ('server_error_recovery', [503, 'success', 'success'], 'answered', 3),
+        ('rate_limit_recovery', [429, 'success'], 'answered', 2),
+        ('server_error_recovery', [503, 'success'], 'answered', 2),
         ('server_error_exhausted', [500, 502, 503], 'technical_error', 3),
     ]
     results = []

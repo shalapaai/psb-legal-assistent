@@ -10,11 +10,9 @@ export default defineConfig({
   projects: [
     { name: 'desktop', testMatch: ['chat.spec.ts', 'document-viewer.spec.ts'], use: { ...devices['Desktop Chrome'], viewport: { width: 1440, height: 1000 }, baseURL: 'http://127.0.0.1:5187' } },
     { name: 'mobile', testMatch: ['chat.spec.ts', 'document-viewer.spec.ts'], use: { ...devices['Desktop Chrome'], viewport: { width: 390, height: 844 }, isMobile: true, hasTouch: true, baseURL: 'http://127.0.0.1:5187' } },
-    { name: 'live', testMatch: 'live.spec.ts', use: { ...devices['Desktop Chrome'], baseURL: 'http://127.0.0.1:5189' } },
     { name: 'unconfigured', testMatch: 'unconfigured.spec.ts', use: { ...devices['Desktop Chrome'], baseURL: 'http://127.0.0.1:5188' } },
   ],
   webServer: [
-    { command: 'npm run dev -- --port 5189', url: 'http://127.0.0.1:5189', reuseExistingServer: false, env: { VITE_API_MODE: 'live' } },
     { command: 'npm run dev -- --port 5187', url: 'http://127.0.0.1:5187', reuseExistingServer: false, env: { VITE_API_MODE: 'fixtures' } },
     { command: 'npm run dev -- --port 5188', url: 'http://127.0.0.1:5188', reuseExistingServer: false, env: { VITE_API_MODE: 'unconfigured' } },
   ],

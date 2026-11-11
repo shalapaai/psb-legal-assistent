@@ -23,10 +23,6 @@ def require_unique(ids: tuple[str, ...], what: str) -> None:
 def _text(value: str, name: str) -> None:
     if not isinstance(value, str) or not value.strip():
         raise ValueError(f"{name}: нужна непустая строка")
-    try:
-        value.encode("utf-8")
-    except UnicodeError:
-        raise ValueError(f"{name}: некорректная Unicode-строка") from None
 
 
 def _tuple(value: tuple, item_type: type, name: str) -> None:
