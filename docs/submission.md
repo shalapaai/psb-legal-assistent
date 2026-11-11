@@ -8,13 +8,13 @@
 .venv/bin/python scripts/check_submission.py artifacts/submission.zip
 ```
 
-Сейчас это **технический архив каркаса**, не готовое решение для LLM-судьи.
-Smoke проверяет структуру, зависимости, импорты и `--help`. Чтение вопросов,
-поиск, ответы и submission.csv добавляются в D2-A1 и следующих задачах.
+D2-A1 подключает полный [batch-путь](batch.md), проверенный с подменным API.
+Smoke сборки проверяет структуру, зависимости, импорты и --help; он не заменяет
+полный batch-тест или приём платформой. Живой прокси и ресурсный бюджет не проверены.
 
 ## Состав и сборка
 
-В artifacts/submission.zip ровно двенадцать корневых файлов:
+В artifacts/submission.zip ровно тринадцать корневых файлов:
 
 ```text
 solution.py
@@ -23,6 +23,7 @@ legal_engine.py
 legal_generation.py
 legal_render.py
 legal_validate.py
+legal_batch.py
 legal_config.py
 legal_client.py
 legal_loader.py
@@ -81,8 +82,9 @@ IMPORT_NAMES. app/web/frontend, Redis, SQLAlchemy и FastAPI в общем яд�
 запрещены архитектурой. Это инженерный gate, не полноценная песочница для
 запуска чужого вредоносного кода.
 
-После D2-A1 потребуется полный DATA_DIR → submission.csv тест; изолированные
-импорты и --help его не заменяют.
+D2-A1 проверяет DATA_DIR → submission.csv из извлечённого ZIP на синтетическом
+корпусе и подменном API. Расширенная приёмка пакета — D2-E1; изолированные
+импорты и --help не заменяют полный batch и живой прогон.
 
 ## CI и границы проверки
 
