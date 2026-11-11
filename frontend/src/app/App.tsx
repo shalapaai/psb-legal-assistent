@@ -1,12 +1,15 @@
 import { useEffect, useRef, useState } from 'react'
-import { scenarioNames, scenarios } from '../mocks/catalog'
+import { catalog, scenarioNames, scenarios } from '../mocks/catalog'
 import { fixtureMode } from '../features/chat/api'
 import { useChat } from '../features/chat/useChat'
 import { AnswerCard } from '../features/chat/AnswerCard'
+import { DocumentViewer } from '../features/document-viewer/DocumentViewer'
+import type { SourceReference } from '../features/sources/resolveSource'
 
 export function App() {
   const [scenario, setScenario] = useState('lease_answered')
   const [draft, setDraft] = useState('')
+  const [source, setSource] = useState<{ reference: SourceReference; trigger: HTMLElement } | null>(null)
   const chat = useChat(scenario)
   const input = useRef<HTMLTextAreaElement>(null)
   const end = useRef<HTMLDivElement>(null)
@@ -16,6 +19,7 @@ export function App() {
 
   function choose(name: string) {
     chat.reset()
+    setSource(null)
     setScenario(name)
     setDraft('')
     input.current?.focus()
@@ -28,10 +32,20 @@ export function App() {
     input.current?.focus()
   }
 
-  return <div className="app-shell">
+  function closeSource() {
+    const trigger = source?.trigger
+    const top = window.scrollY
+    setSource(null)
+    requestAnimationFrame(() => {
+      window.scrollTo(0, top)
+      if (trigger?.isConnected) trigger.focus({ preventScroll: true })
+    })
+  }
+
+  return <div className={`app-shell ${source ? 'with-document' : ''}`}>
     <aside className="sidebar" aria-label="Рабочая область">
       <a className="brand" href="./" aria-label="ПСБ — главная"><span className="brand-symbol" aria-hidden="true">П</span><span>ПСБ<span className="brand-divider">/</span><small>Право</small></span></a>
-      <button className="new-chat" onClick={() => { chat.reset(); setDraft(''); input.current?.focus() }}><span aria-hidden="true">＋</span> Новый диалог</button>
+      <button className="new-chat" onClick={() => { chat.reset(); setSource(null); setDraft(''); input.current?.focus() }}><span aria-hidden="true">＋</span> Новый диалог</button>
       <div className="scenario-label">ПРИМЕРЫ ДЛЯ ПРОСМОТРА</div>
       <nav className="scenario-nav" aria-label="Примеры ответов">
         {scenarios.map(item => <button key={item.name} aria-current={scenario === item.name ? 'true' : undefined}
@@ -60,7 +74,8 @@ export function App() {
             <div className="user-message"><span className="message-author">ВЫ</span><p>{turn.query.question}</p></div>
             {turn.state === 'loading' && <div className="loading-state" role="status"><span className="loading-dots" aria-hidden="true">•••</span><div>Готовим демонстрационный ответ<small>Можно отменить ожидание</small></div><button onClick={chat.cancel}>Отменить</button></div>}
             {turn.state === 'cancelled' && <div className="cancelled-state">Ожидание отменено. Вопрос сохранён.<button className="text-action" onClick={() => chat.retry(turn.query)}>Повторить вопрос</button></div>}
-            {turn.answer && <AnswerCard answer={turn.answer} retry={() => chat.retry(turn.query)} continueChat={() => input.current?.focus()} />}
+            {turn.answer && <AnswerCard answer={turn.answer} retry={() => chat.retry(turn.query)} continueChat={() => input.current?.focus()}
+              openSource={(reference, trigger) => setSource({ reference, trigger })} />}
           </section>)}
         </div>
         <div ref={end} />
@@ -77,5 +92,7 @@ export function App() {
           <button className="send-button" type="submit" disabled={!draft.trim() || chat.pending} aria-label="Отправить вопрос"><span aria-hidden="true">↑</span></button></div>
       </form><p className="composer-disclaimer">Проверяйте положения и применимость документов перед принятием решения.</p></footer>
     </div>
+    {source && <DocumentViewer source={source.reference} documents={catalog.documents}
+      passages={catalog.passages} close={closeSource} />}
   </div>
 }
