@@ -45,7 +45,18 @@ export function DocumentViewer({ source, documents, passages, close }: {
 
   return <dialog ref={dialog} className="document-panel" aria-modal={mobile} aria-labelledby={`${id}-title`}
     onCancel={event => { event.preventDefault(); close() }}
-    onKeyDown={event => { if (event.key === 'Escape') { event.preventDefault(); close() } }}>
+    onKeyDown={event => {
+      if (event.key === 'Escape') { event.preventDefault(); close(); return }
+      if (!mobile || event.key !== 'Tab') return
+      const elements = Array.from(dialog.current!.querySelectorAll<HTMLElement>('button:not([disabled]), [href], [tabindex="0"]'))
+        .filter(element => element.getClientRects().length > 0)
+      const first = elements[0]
+      const last = elements[elements.length - 1]
+      if ((event.shiftKey && document.activeElement === first) || (!event.shiftKey && document.activeElement === last)) {
+        event.preventDefault()
+        ;(event.shiftKey ? last : first)?.focus()
+      }
+    }}>
     <header className="document-heading"><div><span className="eyebrow">ПРОВЕРКА ОСНОВАНИЯ</span>
       <h2 id={`${id}-title`}>{result.status === 'ready' ? result.document.title : 'Источник недоступен'}</h2></div>
       <button ref={closeButton} className="close-document" onClick={close} aria-label="Закрыть документ">×</button>
