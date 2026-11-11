@@ -19,12 +19,12 @@
   ],
   "prepared_at_msk": "2026-11-12T02:20:21+03:00",
   "status": "unknown",
-  "platform_quota": "not_checked",
-  "live_model_called": false,
+  "platform_quota": "user_confirmed_for_2026-11-12",
+  "live_model_called": null,
   "exact_archive_batch_check": "passed_with_local_test_proxy",
   "tracked_python_tests": 184,
   "tracked_python_tests_result": "passed",
-  "artifact": "artifacts/submission.zip",
+  "artifact": "artifacts/submission/c63689f59b5c00dbb89a0f770b8300b13bd29c37/submission.zip",
   "attempt_id": "2026-11-12-01",
   "platform_message": "Ошибка скоринга сабмита. Попробуйте позже",
   "quota": {
@@ -37,5 +37,26 @@
   "submission_id": null,
   "score": null,
   "resubmitted": false,
-  "cause": "unknown_no_platform_logs"
+  "cause": "unknown_no_platform_logs",
+  "upload_copy": "artifacts/submission.zip",
+  "local_verification": {
+    "python_tests": 184,
+    "python_tests_result": "passed",
+    "flat_zip_and_isolated_imports": "passed",
+    "exact_archive_batch_check": "passed_with_local_test_proxy",
+    "live_model_called": false
+  },
+  "live_model_note": "Platform model invocation unknown; no live model was called by local checks.",
+  "workflow_status": "waiting_for_organizers_no_resubmission",
+  "browser_observation": {
+    "message": "Platform page was blocked from referencing file:///.",
+    "relation_to_scoring_error": "not_established"
+  },
+  "preparation_workflow_verification": {
+    "python_tests": 187,
+    "result": "passed",
+    "ruff": "passed",
+    "original_archive_hash": "unchanged",
+    "new_platform_submissions": 0
+  }
 }
