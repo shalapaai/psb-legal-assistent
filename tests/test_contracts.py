@@ -171,7 +171,7 @@ class SkeletonTests(unittest.TestCase):
                 capture_output=True, text=True, timeout=10,
             )
             self.assertEqual(proc.returncode, 2, proc.stderr)
-            self.assertIn("не готово к сабмиту", proc.stderr)
+            self.assertIn("Batch не выполнен", proc.stderr)
             self.assertFalse((Path(directory) / "submission.csv").exists())
         help_proc = subprocess.run(
             [sys.executable, "-B", str(ROOT / "solution.py"), "--help"],
