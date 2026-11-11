@@ -36,6 +36,8 @@ legal_engine.py                 граница движка и явное сос
 legal_config.py                 проверка окружения и алиасов, без чтения .env
 legal_client.py                 общий httpx-прокси: генерация, embeddings, rerank
 legal_loader.py                 локальный ZIP → Document и инвентарь SHA-256
+legal_chunks.py                 точные фрагменты и указатели
+legal_search.py                 переиспользуемый BM25 индекс по фрагментам
 solution.py                     корневой batch-вход; пока диагностика каркаса
 requirements.txt                только разрешённые зависимости с версиями
 requirements-dev.txt            инструменты CI, не включаются в ZIP

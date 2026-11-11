@@ -1,0 +1,317 @@
+{
+  "task": "D1-B3",
+  "scope": "Public corpus diagnostic, not hidden benchmark or legal quality",
+  "documents": 21,
+  "passages": 1025,
+  "top_k": 5,
+  "recall_at_5": 1.0,
+  "mrr_at_5": 0.7604166666666666,
+  "build_ms": 234.062,
+  "queries_total_ms": 2.8,
+  "cases": [
+    {
+      "query": "П-17/2024",
+      "expected_source_contains": "Договор поставки П-17-2024",
+      "expected_text_contains": "",
+      "rank_at_5": 1,
+      "hits": [
+        {
+          "passage_id": "passage-18f6460cf9d50fb0005e1981fdebe0b1c3889e78809960bf174d3e77ea369f93",
+          "document_id": "doc-d100d79544729afee1449be3f7f0bb5f270750ca1a4c0f6d5b9b387141290a3d",
+          "score": 12.253418730564626,
+          "exact_document_number": true
+        },
+        {
+          "passage_id": "passage-4abb70e6d142b5dfaf47ac75ac7602f6ea301b78b64f1ce9aeb8935907ae6600",
+          "document_id": "doc-d100d79544729afee1449be3f7f0bb5f270750ca1a4c0f6d5b9b387141290a3d",
+          "score": 12.253418730564626,
+          "exact_document_number": true
+        },
+        {
+          "passage_id": "passage-5fb55fe4ca647c0419fa2734abda6109523ecf25fced2a9e37dbf84ff0a6f3f8",
+          "document_id": "doc-d100d79544729afee1449be3f7f0bb5f270750ca1a4c0f6d5b9b387141290a3d",
+          "score": 12.253418730564626,
+          "exact_document_number": true
+        },
+        {
+          "passage_id": "passage-b9b5f9405c6eb5854a86c2b12a05d0f5171868832265032ddc84a58457f6ac4d",
+          "document_id": "doc-d100d79544729afee1449be3f7f0bb5f270750ca1a4c0f6d5b9b387141290a3d",
+          "score": 12.253418730564626,
+          "exact_document_number": true
+        },
+        {
+          "passage_id": "passage-ce425d540ae42a8bad346e95f44b0fbeb571ad3b9ccaca279d4c2925fb595e2b",
+          "document_id": "doc-d100d79544729afee1449be3f7f0bb5f270750ca1a4c0f6d5b9b387141290a3d",
+          "score": 12.253418730564626,
+          "exact_document_number": true
+        }
+      ]
+    },
+    {
+      "query": "ПТ-05/2023",
+      "expected_source_contains": "Договор поставки ПТ-05-2023",
+      "expected_text_contains": "",
+      "rank_at_5": 1,
+      "hits": [
+        {
+          "passage_id": "passage-3ec4f6431e248f2e2607b117c290bf722d0669b1371fb4d470f88293c5f57abe",
+          "document_id": "doc-6e6070fc5bacb8bf0f02c90583750fb4faec6c8e7da909a28732c10c31637e34",
+          "score": 18.517136128604662,
+          "exact_document_number": true
+        },
+        {
+          "passage_id": "passage-33660f745c53295068c9c3bd1951da01621eee39469d396c3c3f08098ff8b4b0",
+          "document_id": "doc-6e6070fc5bacb8bf0f02c90583750fb4faec6c8e7da909a28732c10c31637e34",
+          "score": 18.31256364521504,
+          "exact_document_number": true
+        },
+        {
+          "passage_id": "passage-6295f23c3f3dacd12c7794d7c573d26a30e9b2b7575aa5ce51cc28119e78c30f",
+          "document_id": "doc-6e6070fc5bacb8bf0f02c90583750fb4faec6c8e7da909a28732c10c31637e34",
+          "score": 18.31256364521504,
+          "exact_document_number": true
+        },
+        {
+          "passage_id": "passage-81771a469e733e9dd66cb193f241207dc4e8ad921b2276b46cbee324cd5c695d",
+          "document_id": "doc-6e6070fc5bacb8bf0f02c90583750fb4faec6c8e7da909a28732c10c31637e34",
+          "score": 18.31256364521504,
+          "exact_document_number": true
+        },
+        {
+          "passage_id": "passage-a29171b32d95bef69558c6af388e64fbaa010eda3401ec595a17a3a6380f52e1",
+          "document_id": "doc-6e6070fc5bacb8bf0f02c90583750fb4faec6c8e7da909a28732c10c31637e34",
+          "score": 18.31256364521504,
+          "exact_document_number": true
+        }
+      ]
+    },
+    {
+      "query": "беспрепятственный доступ транспорта",
+      "expected_source_contains": "Договор аренды",
+      "expected_text_contains": "4.3.",
+      "rank_at_5": 1,
+      "hits": [
+        {
+          "passage_id": "passage-34f4873bd685dafe8f3b4d2537be60f92a116ac4e64e88311a5c508471f98962",
+          "document_id": "doc-100356344117cf6b236bf78d04a3b05d31a00593a256b7103b14a39773083abc",
+          "score": 19.642832378559902,
+          "exact_document_number": false
+        },
+        {
+          "passage_id": "passage-49cb45f9297148c76ab7c0e63c7b600afcd6efbb7591fbf25ba2384fd47d0b56",
+          "document_id": "doc-aae16600b66d7cdf311d34f3bd8363318b7b6ccf653266beb30bba46b45d94e9",
+          "score": 6.320656406590707,
+          "exact_document_number": false
+        },
+        {
+          "passage_id": "passage-2eca2810653d94c0b526fd4a381e62aa14a6564169e21f7608b966f86faff3cf",
+          "document_id": "doc-aae16600b66d7cdf311d34f3bd8363318b7b6ccf653266beb30bba46b45d94e9",
+          "score": 6.057426777426618,
+          "exact_document_number": false
+        },
+        {
+          "passage_id": "passage-7841a7da4d565deafc03e1975d06cc3fdd5462f34b2ec724f366715c472660e9",
+          "document_id": "doc-bb095e3619cfc0d0a66755c2cc0c1866ee71cdb783ae35c3d2d22bd2ae11c986",
+          "score": 6.028404085370022,
+          "exact_document_number": false
+        },
+        {
+          "passage_id": "passage-aee1fc55cda1e2d3a71f8e238fc2badf05282611ad36ef61634a627add72c7f0",
+          "document_id": "doc-aae16600b66d7cdf311d34f3bd8363318b7b6ccf653266beb30bba46b45d94e9",
+          "score": 5.953530885217577,
+          "exact_document_number": false
+        }
+      ]
+    },
+    {
+      "query": "П-17/2024 6.1 приемка по качеству",
+      "expected_source_contains": "Договор поставки П-17-2024",
+      "expected_text_contains": "6.1.",
+      "rank_at_5": 1,
+      "hits": [
+        {
+          "passage_id": "passage-f4cb6533038e2c7b5db891e011deee993ed3efea6695fe3211d9a2996e042aaa",
+          "document_id": "doc-d100d79544729afee1449be3f7f0bb5f270750ca1a4c0f6d5b9b387141290a3d",
+          "score": 38.28769502410725,
+          "exact_document_number": true
+        },
+        {
+          "passage_id": "passage-18f6460cf9d50fb0005e1981fdebe0b1c3889e78809960bf174d3e77ea369f93",
+          "document_id": "doc-d100d79544729afee1449be3f7f0bb5f270750ca1a4c0f6d5b9b387141290a3d",
+          "score": 22.82541104079199,
+          "exact_document_number": true
+        },
+        {
+          "passage_id": "passage-6e7bb8caf686412acbad7fc151a274f580aee56afe35dbbfeda84ab0f0155859",
+          "document_id": "doc-d100d79544729afee1449be3f7f0bb5f270750ca1a4c0f6d5b9b387141290a3d",
+          "score": 19.274557782231206,
+          "exact_document_number": true
+        },
+        {
+          "passage_id": "passage-b963493627e7d90044632fbc85f68eca76bf1b4b482caf49f28502107964ecad",
+          "document_id": "doc-d100d79544729afee1449be3f7f0bb5f270750ca1a4c0f6d5b9b387141290a3d",
+          "score": 12.674300410896155,
+          "exact_document_number": true
+        },
+        {
+          "passage_id": "passage-51eced6b03e5bf357d92a8b3d3518130400d2f5719c28456cafedc0420ee6f1f",
+          "document_id": "doc-d100d79544729afee1449be3f7f0bb5f270750ca1a4c0f6d5b9b387141290a3d",
+          "score": 12.483237316239418,
+          "exact_document_number": true
+        }
+      ]
+    },
+    {
+      "query": "ПТ-05/2023 предоплата",
+      "expected_source_contains": "Договор поставки ПТ-05-2023",
+      "expected_text_contains": "4.2.",
+      "rank_at_5": 1,
+      "hits": [
+        {
+          "passage_id": "passage-90547fde64f5d3f74857cf3633aaf9da4c2d1dde78623ddf8e55875e95d0665d",
+          "document_id": "doc-6e6070fc5bacb8bf0f02c90583750fb4faec6c8e7da909a28732c10c31637e34",
+          "score": 26.085609074863083,
+          "exact_document_number": true
+        },
+        {
+          "passage_id": "passage-3ec4f6431e248f2e2607b117c290bf722d0669b1371fb4d470f88293c5f57abe",
+          "document_id": "doc-6e6070fc5bacb8bf0f02c90583750fb4faec6c8e7da909a28732c10c31637e34",
+          "score": 18.517136128604662,
+          "exact_document_number": true
+        },
+        {
+          "passage_id": "passage-33660f745c53295068c9c3bd1951da01621eee39469d396c3c3f08098ff8b4b0",
+          "document_id": "doc-6e6070fc5bacb8bf0f02c90583750fb4faec6c8e7da909a28732c10c31637e34",
+          "score": 18.31256364521504,
+          "exact_document_number": true
+        },
+        {
+          "passage_id": "passage-6295f23c3f3dacd12c7794d7c573d26a30e9b2b7575aa5ce51cc28119e78c30f",
+          "document_id": "doc-6e6070fc5bacb8bf0f02c90583750fb4faec6c8e7da909a28732c10c31637e34",
+          "score": 18.31256364521504,
+          "exact_document_number": true
+        },
+        {
+          "passage_id": "passage-81771a469e733e9dd66cb193f241207dc4e8ad921b2276b46cbee324cd5c695d",
+          "document_id": "doc-6e6070fc5bacb8bf0f02c90583750fb4faec6c8e7da909a28732c10c31637e34",
+          "score": 18.31256364521504,
+          "exact_document_number": true
+        }
+      ]
+    },
+    {
+      "query": "оригиналы договоров три рабочих дня",
+      "expected_source_contains": "Служебная записка",
+      "expected_text_contains": "трёх",
+      "rank_at_5": 3,
+      "hits": [
+        {
+          "passage_id": "passage-77f6eda0237f0b3a553789e66f59ef95136883304684cf7da690853d08fe006e",
+          "document_id": "doc-229f7616573f8e1034aaf60b25e2ee5e3452378ca65b18e28cb096a080a40952",
+          "score": 23.99049192525663,
+          "exact_document_number": false
+        },
+        {
+          "passage_id": "passage-27fadb75ff891edf9ec50ea04cfc53e6273e2f75491073b3508d18e231280ec7",
+          "document_id": "doc-51ed1ff038e337fbb8289802f4f750cbb7012d05aa57a044829f1ae41b9545b9",
+          "score": 21.163690573209344,
+          "exact_document_number": false
+        },
+        {
+          "passage_id": "passage-d5d17b1d17fb8ba8d06add43a1f43609fd4becb76b8cc747496eb6b3e6ebddda",
+          "document_id": "doc-2d55f6f3df23f1fe2c9ee831562916aed4ca8f672fea84aabd9e5b9351c62f49",
+          "score": 15.681945130238631,
+          "exact_document_number": false
+        },
+        {
+          "passage_id": "passage-055e758506ef7d809d19cf58149f6e203ddd2abdac12f48d28b66511d2101db0",
+          "document_id": "doc-229f7616573f8e1034aaf60b25e2ee5e3452378ca65b18e28cb096a080a40952",
+          "score": 10.954566366914648,
+          "exact_document_number": false
+        },
+        {
+          "passage_id": "passage-9f7116dde4c6574be6733cd8a5e44547b178c1913c56ff2ac579df98ff18d584",
+          "document_id": "doc-51ed1ff038e337fbb8289802f4f750cbb7012d05aa57a044829f1ae41b9545b9",
+          "score": 8.732261050995874,
+          "exact_document_number": false
+        }
+      ]
+    },
+    {
+      "query": "Какой максимальный срок испытания можно установить главному бухгалтеру?",
+      "expected_source_contains": "ТК_ст70",
+      "expected_text_contains": "шести месяцев",
+      "rank_at_5": 2,
+      "hits": [
+        {
+          "passage_id": "passage-4fe999f5e3b4f32cf26a2f43832fa3dd9f13df0865ffdd4a44009f4aea2e4b3c",
+          "document_id": "doc-8133435c255ed9798bde46c8bc1e1d807ba9d3d75095608ca1ea1a3f2a69359e",
+          "score": 11.018046008637564,
+          "exact_document_number": false
+        },
+        {
+          "passage_id": "passage-c46b1fdd4371cbd84406c21b717f3e5424d08dafccdc8319545ea097d5da31d8",
+          "document_id": "doc-8133435c255ed9798bde46c8bc1e1d807ba9d3d75095608ca1ea1a3f2a69359e",
+          "score": 9.986105683816785,
+          "exact_document_number": false
+        },
+        {
+          "passage_id": "passage-aaa2912f3588f2a7fbae2b4ede8abc072f5d56d3a6bbbdf2bb54bb63b3e7976d",
+          "document_id": "doc-8133435c255ed9798bde46c8bc1e1d807ba9d3d75095608ca1ea1a3f2a69359e",
+          "score": 9.29668111192246,
+          "exact_document_number": false
+        },
+        {
+          "passage_id": "passage-65194f6abcfb1b372d9bf9b36f41da5f4ff22b684a9adfe7858dc63cd5990b08",
+          "document_id": "doc-8133435c255ed9798bde46c8bc1e1d807ba9d3d75095608ca1ea1a3f2a69359e",
+          "score": 7.79439281312702,
+          "exact_document_number": false
+        },
+        {
+          "passage_id": "passage-a0d90a6dd7de29596ab080f8b2e79d49c1cc3bc09712f20a82e506a6fc3d9ca8",
+          "document_id": "doc-a52917511a4d743b777b2e70d77b8e3d38e7f3653551e66dc19089aad896864f",
+          "score": 7.463327316551059,
+          "exact_document_number": false
+        }
+      ]
+    },
+    {
+      "query": "П-17/2024 приемка качество",
+      "expected_source_contains": "Договор поставки П-17-2024",
+      "expected_text_contains": "6.1.",
+      "rank_at_5": 4,
+      "hits": [
+        {
+          "passage_id": "passage-18f6460cf9d50fb0005e1981fdebe0b1c3889e78809960bf174d3e77ea369f93",
+          "document_id": "doc-d100d79544729afee1449be3f7f0bb5f270750ca1a4c0f6d5b9b387141290a3d",
+          "score": 22.82541104079199,
+          "exact_document_number": true
+        },
+        {
+          "passage_id": "passage-cccfb8f011ef0da0c70b0cf7f0dfe95aeb3fa8dd6cac92f0d410d334d39a7152",
+          "document_id": "doc-d100d79544729afee1449be3f7f0bb5f270750ca1a4c0f6d5b9b387141290a3d",
+          "score": 22.575997319118525,
+          "exact_document_number": true
+        },
+        {
+          "passage_id": "passage-f87217c31d5ca3ad38bd75b3f15737b4afbffa55fd9cb1546fa71944dbaa687f",
+          "document_id": "doc-d100d79544729afee1449be3f7f0bb5f270750ca1a4c0f6d5b9b387141290a3d",
+          "score": 22.133816874865502,
+          "exact_document_number": true
+        },
+        {
+          "passage_id": "passage-f4cb6533038e2c7b5db891e011deee993ed3efea6695fe3211d9a2996e042aaa",
+          "document_id": "doc-d100d79544729afee1449be3f7f0bb5f270750ca1a4c0f6d5b9b387141290a3d",
+          "score": 20.956386701073946,
+          "exact_document_number": true
+        },
+        {
+          "passage_id": "passage-2d0413762199c7c6cc0aadf24c47a763d61a7849208354201bce2f0d3a8b1261",
+          "document_id": "doc-d100d79544729afee1449be3f7f0bb5f270750ca1a4c0f6d5b9b387141290a3d",
+          "score": 19.274557782231206,
+          "exact_document_number": true
+        }
+      ]
+    }
+  ]
+}

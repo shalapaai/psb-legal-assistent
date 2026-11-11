@@ -88,7 +88,7 @@ class SearchIndex:
         if type(top_k) is not int or top_k <= 0:
             raise ValueError('top_k должен быть положительным целым')
         scores = defaultdict(float)
-        for term in set(tokenize(query)):
+        for term in sorted(set(tokenize(query))):
             for pid, frequency in self._postings.get(term, ()):
                 length = self._lengths[pid]
                 denominator = frequency + 1.5 * (0.25 + 0.75 * length / self._average_length)
