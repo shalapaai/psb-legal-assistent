@@ -6,6 +6,7 @@ No model calls, file reads or output during imports or validation.
 
 from collections.abc import Mapping
 import json
+import re
 
 from legal_contracts import Answer, AnswerStatus, Claim, Document, Evidence, Passage, Query
 
@@ -118,3 +119,45 @@ def validate_draft(
         return answer
     except (ValueError, TypeError, KeyError, AttributeError, RecursionError):
         raise ValidationError("Черновик не прошёл проверку структуры и оснований.") from None
+
+
+_DURATION = re.compile(r"(?<![\d.,])(\d+)(?:\s*\([^)]*\))?\s*(?:(календарн\w*|рабоч\w*)\s+)?(дн(?:ей|я)|день|месяц\w*|лет|год\w*)\b", re.I)
+
+
+def validate_durations(answer: Answer) -> None:
+    """Reject unsupported explicit duration values; not a general entailment proof."""
+    sources = {source.passage_id: source.quote for source in answer.sources}
+    def values(text):
+        result = set()
+        for match in _DURATION.finditer(text):
+            if re.search(r"\bне\s*$", text[max(0, match.start() - 6):match.start()], re.I):
+                continue
+            unit = match[3].casefold()
+            unit = 'day' if unit.startswith('д') else 'month' if unit.startswith('месяц') else 'year'
+            kind = (match[2] or '').casefold()
+            kind = 'work' if kind.startswith('рабоч') else 'calendar' if kind else ''
+            result.add((int(match[1]), unit, kind))
+        return result
+    for claim in answer.claims:
+        expected = values('\n'.join(sources[pid] for pid in claim.passage_ids))
+        for number, unit, kind in values(claim.text):
+            comparable = [(n, u, k) for n, u, k in expected
+                          if u == unit and (not kind or not k or kind == k)]
+            if comparable and not any(n == number for n, _, _ in comparable) and not re.search(r'[+*/=]', claim.text):
+                raise ValidationError('Числовой срок не подтверждён указанными основаниями.')
+
+
+
+def validate_verification(text: str, claim_count: int) -> None:
+    """Fail closed on checker disagreement, duplicate keys or partial results."""
+    try:
+        if not isinstance(text, str) or len(text) > MAX_DRAFT_CHARS:
+            raise ValueError()
+        checked = json.loads(text, object_pairs_hook=_unique_object, parse_constant=_reject_constant)
+        if (not isinstance(checked, dict) or set(checked) != {'supported'}
+                or not isinstance(checked['supported'], list)
+                or len(checked['supported']) != claim_count
+                or any(flag is not True for flag in checked['supported'])):
+            raise ValueError()
+    except (ValueError, TypeError, RecursionError):
+        raise ValidationError('Не удалось подтвердить выводы по источникам.') from None

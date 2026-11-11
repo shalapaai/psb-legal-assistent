@@ -1,4 +1,4 @@
-import { catalog } from '../../mocks/catalog'
+import { sourceCatalog } from '../../shared/api/sources'
 import { resolveSource, type SourceReference } from './resolveSource'
 
 export function SourceCard({ source, number, id, expanded, toggle, open }: {
@@ -9,6 +9,7 @@ export function SourceCard({ source, number, id, expanded, toggle, open }: {
   toggle: () => void
   open: (source: SourceReference, trigger: HTMLElement) => void
 }) {
+  const catalog = sourceCatalog()
   const result = resolveSource(source, catalog.documents, catalog.passages)
   return <div className="source-card" id={id}>
     <button className="source-toggle" aria-expanded={expanded} aria-controls={`${id}-quote`} onClick={toggle}>

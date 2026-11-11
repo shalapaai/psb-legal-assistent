@@ -107,23 +107,100 @@ def write_submission(queries: Sequence[Query], rows: Sequence[dict[str, str]],
             temporary.unlink(missing_ok=True)
 
 
-def run_batch(data_dir: Path | str, output: Path | str = 'submission.csv') -> int:
-    """Build corpus/index once, share one configured client across independent IDs."""
-    queries = read_queries(Path(data_dir) / 'questions.csv')
-    if not queries:
-        write_submission(queries, (), output)
-        return 0
+def _timeout_row(query: Query) -> dict[str, str]:
+    return {'id': query.request_id,
+            'answer': 'Не удалось обработать запрос в пределах общего бюджета времени. Повторите запрос позже.'}
+
+
+def _batch_worker(queries, data_dir, deadline, connection):
+    """Child owns the HTTP client; the supervisor can terminate stalled I/O."""
+    import time
     from legal_chunks import chunk_documents
     from legal_client import ProxyClient
     from legal_config import Settings
     from legal_engine import RetrievalEngine
     from legal_loader import load_corpus
 
-    settings = Settings.from_env()
-    corpus = load_corpus(data_dir)
-    passages = chunk_documents(corpus.documents)
-    with ProxyClient(settings) as client:
-        engine = RetrievalEngine(corpus.documents, passages, client, top_k=settings.top_k)
-        rows = process_queries(queries, engine)
+    try:
+        settings = Settings.from_env()
+        corpus = load_corpus(data_dir)
+        passages = chunk_documents(corpus.documents)
+        with ProxyClient(settings) as client:
+            engine = RetrievalEngine(corpus.documents, passages, client, top_k=settings.top_k)
+            for index, query in enumerate(queries):
+                if time.monotonic() >= deadline:
+                    break
+                try:
+                    result = engine.answer(query, deadline=deadline)
+                    if result.request_id != query.request_id:
+                        raise ValueError()
+                    row = result.to_submission_row()
+                except Exception:
+                    row = _timeout_row(query)
+                connection.send(('row', index, row))
+        connection.send(('done',))
+    except Exception:
+        connection.send(('error',))
+    finally:
+        connection.close()
+
+
+def run_batch(data_dir: Path | str, output: Path | str = 'submission.csv', *,
+              timeout_seconds: float = 1170) -> int:
+    """Supervised wall-clock budget, with a full atomic CSV after each result.
+
+    Default reserves 30 seconds of the platform's 1200 for finalization. The
+    child is terminated on budget expiry, including stalled reads/initialization.
+    """
+    import math
+    import multiprocessing
+    import time
+
+    if (isinstance(timeout_seconds, bool) or not isinstance(timeout_seconds, (int, float))
+            or not math.isfinite(timeout_seconds) or not 0 < timeout_seconds <= 1170):
+        raise BatchError('Бюджет batch должен быть от 0 до 1170 секунд')
+    deadline = time.monotonic() + timeout_seconds
+    queries = read_queries(Path(data_dir) / 'questions.csv')
+    rows = [_timeout_row(query) for query in queries]
+    write_submission(queries, rows, output)
+    if not queries:
+        return 0
+    context = multiprocessing.get_context('spawn')
+    receiver, sender = context.Pipe(duplex=False)
+    worker = context.Process(target=_batch_worker,
+                             args=(queries, data_dir, deadline, sender), daemon=True)
+    started = False
+    try:
+        worker.start()
+        started = True
+        sender.close()
+        while time.monotonic() < deadline:
+            if not receiver.poll(min(0.2, max(0, deadline - time.monotonic()))):
+                if not worker.is_alive():
+                    break
+                continue
+            try:
+                message = receiver.recv()
+            except EOFError:
+                break
+            if message[0] == 'error':
+                raise BatchError('Не удалось подготовить корпус или клиент batch')
+            if message[0] == 'done':
+                break
+            _, index, row = message
+            rows[index] = row
+            write_submission(queries, rows, output)
+    finally:
+        receiver.close()
+        sender.close()
+        if started:
+            worker.join(timeout=0.2)
+            if worker.is_alive():
+                worker.terminate()
+                worker.join(timeout=1)
+            if worker.is_alive():
+                worker.kill()
+                worker.join(timeout=1)
+            worker.close()
     write_submission(queries, rows, output)
     return len(rows)

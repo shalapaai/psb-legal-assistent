@@ -21,7 +21,10 @@ def _normalize(text: str) -> str:
 
 def tokenize(text: str) -> tuple[str, ...]:
     """Search normalization only; source text and offsets remain unchanged."""
-    return tuple(_WORD.findall(_normalize(text)))
+    words = _WORD.findall(_normalize(text))
+    # Prefix features recover common Russian inflections without modifying originals.
+    return tuple(term for word in words for term in
+                 ((word, '~' + word[:5]) if len(word) >= 6 and word.isalpha() else (word,)))
 
 
 def document_numbers(text: str) -> frozenset[str]:
