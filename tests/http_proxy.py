@@ -1,0 +1,33 @@
+"""Offline HTTP completer for the Compose smoke; never part of the runtime image."""
+
+from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
+import json
+
+
+class Handler(BaseHTTPRequestHandler):
+    def do_POST(self):
+        if self.path != '/v1/chat/completions':
+            self.send_error(404)
+            return
+        request = json.loads(self.rfile.read(int(self.headers['Content-Length'])))
+        payload = json.loads(request['messages'][1]['content'])
+        passage = next((p for p in payload['context'] if '4.3' in (p['locator'] or '')),
+                       payload['context'][0])
+        draft = {'status': 'answered', 'claims': [{'text': passage['text'],
+                 'passage_ids': [passage['passage_id']]}], 'missing_information': [],
+                 'clarification_question': None, 'reason': None}
+        result = {'choices': [{'message': {'content': json.dumps(draft, ensure_ascii=False)},
+                              'finish_reason': 'stop'}]}
+        body = json.dumps(result, ensure_ascii=False).encode()
+        self.send_response(200)
+        self.send_header('Content-Type', 'application/json')
+        self.send_header('Content-Length', str(len(body)))
+        self.end_headers()
+        self.wfile.write(body)
+
+    def log_message(self, format, *args):
+        pass
+
+
+if __name__ == '__main__':
+    ThreadingHTTPServer(('0.0.0.0', 9000), Handler).serve_forever()

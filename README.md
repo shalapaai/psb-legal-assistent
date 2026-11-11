@@ -59,5 +59,6 @@ python3 -m venv .venv
 Запуск `.venv/bin/python solution.py` читает вопросы и базу из DATA_DIR (или data),
 создаёт submission.csv в рабочем каталоге. Для непустого набора нужен прокси из env.
 Полный путь проверен с подменным API; живой прокси и лимит всего batch ещё не проверены.
-HTTP API ещё не подключён. React-интерфейс D1-D2 запускается на фикстурах:
-[команды и URL](frontend/README.md).
+D2-A2 добавляет HTTP API и запуск собранного чата через `docker compose up --build`.
+Адрес: http://127.0.0.1:8000/. [Настройка и API](web/api/README.md).
+Для автономной работы на фикстурах доступны [команды frontend](frontend/README.md).
