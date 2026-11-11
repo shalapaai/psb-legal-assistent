@@ -1,2 +1,2 @@
-# D1-A1 uses only Python's standard library.
-# Add only pinned packages from docs/materials/allowed-requirements.txt.
+# Allowed version from docs/materials/allowed-requirements.txt.
+httpx==0.28.1

@@ -27,7 +27,7 @@
 Перед передачей на проверку:
 
 ```bash
-python3 -m unittest discover -s tests -v
+.venv/bin/python -m unittest discover -s tests -v
 ```
 
 Поставьте «На проверке». Другой участник сверяет критерии приёмки и пример
