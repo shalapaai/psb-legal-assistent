@@ -37,10 +37,16 @@ legal_config.py                 проверка окружения и алиа�
 legal_client.py                 общий httpx-прокси: генерация, embeddings, rerank
 solution.py                     корневой batch-вход; пока диагностика каркаса
 requirements.txt                только разрешённые зависимости с версиями
+requirements-dev.txt            инструменты CI, не включаются в ZIP
+scripts/build_submission.py     явный список runtime → плоский ZIP
+scripts/check_submission.py     изолированная проверка ZIP
+scripts/submission_rules.py     правила файлов, зависимостей и импортов
+.github/workflows/ci.yaml       lint, тесты, сборка и smoke
 web/api/                       будущий тонкий HTTP-адаптер
 frontend/                      будущий клиент и UI-фикстуры
 tests/test_contracts.py         проверка источников, контекста и изоляции импортов
 tests/test_client.py            контракт прокси и контролируемые ошибки API
+tests/test_submission.py        сборка, содержимое ZIP и изолированные импорты
 tests/fixtures/contracts.json   общий пример Query/Document/Passage/Answer
 .github/pull_request_template.md
 docs/                          контракты, инструкции, материалы и исследования

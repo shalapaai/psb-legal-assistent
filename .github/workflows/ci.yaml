@@ -1,0 +1,46 @@
+name: ci
+
+on:
+  pull_request:
+  push:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ci-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  checks:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    env:
+      PYTHONDONTWRITEBYTECODE: "1"
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-python@v7
+        with:
+          python-version: "3.12"
+          cache: pip
+          cache-dependency-path: |
+            requirements.txt
+            requirements-dev.txt
+      - name: Установить runtime и dev-зависимости
+        run: python -m pip install -r requirements-dev.txt
+      - name: Lint
+        run: python -m ruff check .
+      - name: Контракты, прокси и упаковка
+        run: python -m unittest discover -s tests -v
+      - name: Собрать плоский ZIP
+        run: python scripts/build_submission.py
+      - name: Проверить ZIP отдельно от репозитория
+        run: python scripts/check_submission.py artifacts/submission.zip
+      - name: Сохранить технический артефакт
+        uses: actions/upload-artifact@v7
+        with:
+          name: submission-technical-${{ github.sha }}
+          path: artifacts/submission.zip
+          if-no-files-found: error
+          retention-days: 7

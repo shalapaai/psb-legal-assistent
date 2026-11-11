@@ -2,12 +2,14 @@
 
 Каркас юридического ассистента для хакатона ПСБ. Batch и веб используют общее
 Python-ядро и одинаковые контракты. Готовы каркас D1-A1 и конфигурация/клиент
-прокси D1-A2. Поиск и юридический конвейер подключаются следующими задачами.
+прокси D1-A2, технический ZIP и минимальный CI D1-A3. Поиск и юридический
+конвейер подключаются следующими задачами.
 
 - [Рабочий роадмап в Google Sheets](https://docs.google.com/spreadsheets/d/1jpcl0w6a4dLSQ-rPlrrleXUgRF2XWfM5rzUPUCRFQa8/edit?gid=0) — задачи, исполнители, статусы и зависимости. Локальная копия в проекте не ведётся.
 - [Архитектура и зоны кода](docs/architecture.md).
 - [Единые контракты v0.1](docs/contracts.md).
 - [Настройки, прокси и ограничения доступа](docs/proxy.md).
+- [Сборка ZIP и CI](docs/submission.md).
 - [Как запускать проверки](docs/development.md).
 - [Как брать задачи и делать PR](docs/contributing.md).
 - [Макеты и состояния интерфейса](docs/ux.md).
@@ -26,6 +28,16 @@ python3 -m venv .venv
 .venv/bin/python -m unittest discover -s tests -v
 .venv/bin/python solution.py --help
 ```
+
+Технический архив:
+
+```bash
+.venv/bin/python scripts/build_submission.py
+.venv/bin/python scripts/check_submission.py artifacts/submission.zip
+```
+
+Для lint/CI установите requirements-dev.txt. ZIP содержит только корневое
+ядро и runtime requirements; данные, ключи и dev-инструменты исключены.
 
 Настройки — в [.env.example](.env.example); приложение само `.env` не загружает.
 Ключи и модель передаются через окружение. Тестам реальный ключ не нужен.

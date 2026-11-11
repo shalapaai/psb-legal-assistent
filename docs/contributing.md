@@ -27,8 +27,14 @@
 Перед передачей на проверку:
 
 ```bash
+.venv/bin/python -m ruff check .
 .venv/bin/python -m unittest discover -s tests -v
+.venv/bin/python scripts/build_submission.py
+.venv/bin/python scripts/check_submission.py artifacts/submission.zip
 ```
+
+Для этих проверок установите requirements-dev.txt. Workflow повторяет их на PR
+и push; детали технического gate — в [submission.md](submission.md).
 
 Поставьте «На проверке». Другой участник сверяет критерии приёмки и пример
 результата. После принятия и слияния — «Готово» и ссылка на PR. Слияние
