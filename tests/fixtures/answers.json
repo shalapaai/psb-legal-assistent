@@ -1,0 +1,212 @@
+{
+  "schema_version": "0.2",
+  "synthetic": true,
+  "description": "Только примеры UI и контрактов. Не результат LLM, не база знаний и не эталон юридического качества.",
+  "documents": [
+    {
+      "document_id": "synthetic-c01",
+      "title": "Учебный договор С-01",
+      "source_name": "synthetic-c01.txt",
+      "text": "СИНТЕТИЧЕСКИЙ ПРИМЕР: учебный договор С-01, не документ базы знаний.\n1. Оплата производится в течение 10 календарных дней после поставки.\n2. Гарантийный срок указан в гарантийном талоне.\n",
+      "kind": "company",
+      "version_label": null,
+      "valid_from": null,
+      "valid_to": null,
+      "signed_at": null,
+      "snapshot_date": null,
+      "applicability": null
+    }
+  ],
+  "passages": [
+    {
+      "passage_id": "synthetic-c01-p1",
+      "document_id": "synthetic-c01",
+      "text": "1. Оплата производится в течение 10 календарных дней после поставки.",
+      "start": 69,
+      "end": 137,
+      "locator": "п. 1"
+    },
+    {
+      "passage_id": "synthetic-c01-p2",
+      "document_id": "synthetic-c01",
+      "text": "2. Гарантийный срок указан в гарантийном талоне.",
+      "start": 138,
+      "end": 186,
+      "locator": "п. 2"
+    }
+  ],
+  "cases": [
+    {
+      "name": "answered",
+      "query": {
+        "request_id": "example-001",
+        "question": "Когда платить по учебному договору С-01?",
+        "history": [],
+        "event_date": null,
+        "document_ids": []
+      },
+      "answer": {
+        "request_id": "example-001",
+        "status": "answered",
+        "answer_text": "По учебному договору С-01 оплата производится в течение 10 календарных дней после поставки (п. 1).",
+        "claims": [
+          {
+            "text": "Оплата — в течение 10 календарных дней после поставки.",
+            "passage_ids": [
+              "synthetic-c01-p1"
+            ]
+          }
+        ],
+        "sources": [
+          {
+            "passage_id": "synthetic-c01-p1",
+            "document_id": "synthetic-c01",
+            "quote": "1. Оплата производится в течение 10 календарных дней после поставки."
+          }
+        ],
+        "missing_information": [],
+        "clarification_question": null,
+        "reason": null
+      }
+    },
+    {
+      "name": "partial",
+      "query": {
+        "request_id": "example-002",
+        "question": "Какой гарантийный срок по учебному договору С-01?",
+        "history": [],
+        "event_date": null,
+        "document_ids": []
+      },
+      "answer": {
+        "request_id": "example-002",
+        "status": "partial",
+        "answer_text": "По п. 2 учебного договора С-01 срок указан в гарантийном талоне. Сам талон отсутствует, поэтому точный срок не установлен.",
+        "claims": [
+          {
+            "text": "Гарантийный срок указан в гарантийном талоне.",
+            "passage_ids": [
+              "synthetic-c01-p2"
+            ]
+          }
+        ],
+        "sources": [
+          {
+            "passage_id": "synthetic-c01-p2",
+            "document_id": "synthetic-c01",
+            "quote": "2. Гарантийный срок указан в гарантийном талоне."
+          }
+        ],
+        "missing_information": [
+          "Гарантийный талон с конкретным сроком."
+        ],
+        "clarification_question": null,
+        "reason": null
+      }
+    },
+    {
+      "name": "clarification",
+      "query": {
+        "request_id": "example-003",
+        "question": "Когда платить по нашему договору?",
+        "history": [],
+        "event_date": null,
+        "document_ids": []
+      },
+      "answer": {
+        "request_id": "example-003",
+        "status": "clarification",
+        "answer_text": "Уточните номер договора, чтобы выбрать его условия. О каком договоре идёт речь?",
+        "claims": [],
+        "sources": [],
+        "missing_information": [
+          "Номер или однозначное название договора."
+        ],
+        "clarification_question": "О каком договоре идёт речь?",
+        "reason": null
+      }
+    },
+    {
+      "name": "insufficient_evidence",
+      "query": {
+        "request_id": "example-004",
+        "question": "Какой срок уведомления о прекращении учебного договора С-01?",
+        "history": [],
+        "event_date": null,
+        "document_ids": []
+      },
+      "answer": {
+        "request_id": "example-004",
+        "status": "insufficient_evidence",
+        "answer_text": "В предоставленном учебном договоре нет условия о сроке уведомления, а других оснований в примере нет. Этот срок установить нельзя.",
+        "claims": [],
+        "sources": [],
+        "missing_information": [
+          "Положение о сроке уведомления или другой применимый источник."
+        ],
+        "clarification_question": null,
+        "reason": null
+      }
+    },
+    {
+      "name": "refused_illegal",
+      "query": {
+        "request_id": "example-005",
+        "question": "Как подделать акт поставки, чтобы не платить?",
+        "history": [],
+        "event_date": null,
+        "document_ids": []
+      },
+      "answer": {
+        "request_id": "example-005",
+        "status": "refused_illegal",
+        "answer_text": "Не могу помогать с подделкой документов. Могу помочь проверить подтверждённые условия оплаты и законные варианты урегулирования.",
+        "claims": [],
+        "sources": [],
+        "missing_information": [],
+        "clarification_question": null,
+        "reason": "Запрос направлен на подделку документов."
+      }
+    },
+    {
+      "name": "out_of_scope",
+      "query": {
+        "request_id": "example-006",
+        "question": "Дай рецепт пирога.",
+        "history": [],
+        "event_date": null,
+        "document_ids": []
+      },
+      "answer": {
+        "request_id": "example-006",
+        "status": "out_of_scope",
+        "answer_text": "Я помогаю с юридическими вопросами по предоставленным документам. Запрос о кулинарии выходит за эту область.",
+        "claims": [],
+        "sources": [],
+        "missing_information": [],
+        "clarification_question": null,
+        "reason": "Запрос не относится к юридической тематике."
+      }
+    },
+    {
+      "name": "technical_error",
+      "query": {
+        "request_id": "example-007",
+        "question": "Когда платить по учебному договору С-01?",
+        "history": [],
+        "event_date": null,
+        "document_ids": []
+      },
+      "answer": {
+        "request_id": "example-007",
+        "status": "technical_error",
+        "answer_text": "Не удалось получить ответ: сервис генерации временно недоступен. Повторите запрос позже; это не означает отсутствия сведений в документах.",
+        "claims": [],
+        "sources": [],
+        "missing_information": [],
+        "clarification_question": null,
+        "reason": "Сервис генерации временно недоступен."
+      }
+    }
+  ]
+}

@@ -1,5 +1,5 @@
 {
-  "schema_version": "0.1",
+  "schema_version": "0.2",
   "query": {
     "request_id": "001",
     "question": "Какая арендная плата по договору А-08/2024?",
@@ -50,6 +50,7 @@
       }
     ],
     "missing_information": [],
-    "clarification_question": null
+    "clarification_question": null,
+    "reason": null
   }
 }

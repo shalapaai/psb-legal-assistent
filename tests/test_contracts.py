@@ -13,7 +13,7 @@ import unittest
 
 from legal_contracts import (
     Answer, AnswerStatus, Claim, Document, DocumentKind, Evidence, Message,
-    MessageRole, Passage, Query,
+    MessageRole, Passage, Query, SCHEMA_VERSION,
 )
 from legal_engine import EngineNotConfigured, answer
 
@@ -162,7 +162,7 @@ class SkeletonTests(unittest.TestCase):
                 cwd=directory, capture_output=True, text=True, timeout=10,
             )
             self.assertEqual(proc.returncode, 0, proc.stderr)
-            self.assertEqual(proc.stdout.strip(), "0.1")
+            self.assertEqual(proc.stdout.strip(), SCHEMA_VERSION)
 
     def test_entrypoint_explains_scaffold_and_does_not_write_submission(self):
         with tempfile.TemporaryDirectory() as directory:
