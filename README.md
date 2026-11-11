@@ -17,6 +17,7 @@ Python-ядро и одинаковые контракты. Готовы кар�
 - [BM25-поиск и оценка baseline](docs/search.md).
 - [Разбиение документов](docs/chunks.md).
 - [Загрузчик корпуса и проверка инвентаря](docs/corpus.md).
+- [Юридические проверки: 18 demo и 36 новых кейсов](eval/README.md).
 - [Приёмка R01–R42 и журнал сабмитов](docs/acceptance-checklist.md).
 - [Риски и открытые вопросы](docs/open-questions.md).
 - [Как запускать проверки](docs/development.md).
