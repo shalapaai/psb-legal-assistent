@@ -1,16 +1,17 @@
-"""Shared contracts v0.1 for the batch runner, retrieval, generation and web.
+"""Shared contracts v0.2 for the batch runner, retrieval, generation and web.
 
 Adapted from Alpha's contracts/common.py: immutable contracts and unique IDs.
 No third-party imports: the same root modules must run in the submission ZIP.
 """
 
 from collections import Counter
+from collections.abc import Mapping
 from dataclasses import dataclass, fields, is_dataclass
 from datetime import date
 from enum import StrEnum
 import json
 
-SCHEMA_VERSION = "0.1"
+SCHEMA_VERSION = "0.2"
 
 
 def require_unique(ids: tuple[str, ...], what: str) -> None:
@@ -203,6 +204,7 @@ class Answer(Contract):
     sources: tuple[Evidence, ...] = ()
     missing_information: tuple[str, ...] = ()
     clarification_question: str | None = None
+    reason: str | None = None
 
     def __post_init__(self) -> None:
         _text(self.request_id, "request_id")
@@ -216,10 +218,65 @@ class Answer(Contract):
         _strings(self.missing_information, "missing_information")
         if self.clarification_question is not None:
             _text(self.clarification_question, "clarification_question")
+        if self.reason is not None:
+            _text(self.reason, "reason")
         require_unique(tuple(s.passage_id for s in self.sources), "sources")
         known = {s.passage_id for s in self.sources}
+        used = set()
         for claim in self.claims:
             if not set(claim.passage_ids) <= known:
                 raise ValueError("Утверждение ссылается на неизвестное основание")
+            used.update(claim.passage_ids)
+        if used != known:
+            raise ValueError("Источник должен подтверждать хотя бы одно утверждение")
         if self.status in (AnswerStatus.ANSWERED, AnswerStatus.PARTIAL) and not self.claims:
             raise ValueError("Содержательный ответ требует утверждений с основаниями")
+        needs_information = self.status in {
+            AnswerStatus.PARTIAL, AnswerStatus.CLARIFICATION, AnswerStatus.INSUFFICIENT_EVIDENCE,
+        }
+        if bool(self.missing_information) != needs_information:
+            raise ValueError("missing_information требуется только для partial/clarification/insufficient_evidence")
+        if self.status is AnswerStatus.CLARIFICATION and self.clarification_question is None:
+            raise ValueError("clarification требует конкретного уточняющего вопроса")
+        if self.clarification_question is not None and self.status not in {
+            AnswerStatus.CLARIFICATION, AnswerStatus.PARTIAL,
+        }:
+            raise ValueError("Уточняющий вопрос допустим только для clarification/partial")
+        needs_reason = self.status in {
+            AnswerStatus.REFUSED_ILLEGAL, AnswerStatus.OUT_OF_SCOPE, AnswerStatus.TECHNICAL_ERROR,
+        }
+        if (self.reason is not None) != needs_reason:
+            raise ValueError("reason требуется только для refused_illegal/out_of_scope/technical_error")
+        if self.claims and self.status in {
+            AnswerStatus.CLARIFICATION, AnswerStatus.INSUFFICIENT_EVIDENCE,
+            AnswerStatus.OUT_OF_SCOPE, AnswerStatus.TECHNICAL_ERROR,
+        }:
+            raise ValueError("Подтверждённая часть требует partial; ошибка/непрофильный отказ не содержит правовых выводов")
+
+    def validate_for(
+        self, query: Query, documents: Mapping[str, Document], passages: Mapping[str, Passage],
+    ) -> None:
+        """Check request/source identity against trusted registries, not LLM IDs.
+
+        This checks references and verbatim quotes, not legal entailment or dates.
+        Both batch and web must run it before publishing the response.
+        """
+        if not isinstance(query, Query):
+            raise TypeError("Ожидается Query")
+        if self.request_id != query.request_id:
+            raise ValueError("Ответ относится к другому запросу")
+        if not isinstance(documents, Mapping) or not isinstance(passages, Mapping):
+            raise TypeError("Нужны реестры документов и фрагментов")
+        for source in self.sources:
+            try:
+                document = documents[source.document_id]
+                passage = passages[source.passage_id]
+            except KeyError:
+                raise ValueError("Неизвестный документ или фрагмент в реестре") from None
+            if not isinstance(document, Document) or not isinstance(passage, Passage):
+                raise TypeError("В реестрах ожидаются Document и Passage")
+            source.validate_in(passage, document)
+
+    def to_submission_row(self) -> dict[str, str]:
+        """The platform has exactly id/answer; no statuses or evidence columns."""
+        return {"id": self.request_id, "answer": self.answer_text}
