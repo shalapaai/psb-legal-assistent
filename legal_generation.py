@@ -10,9 +10,10 @@ import json
 from typing import Protocol
 
 from legal_contracts import (
-    Answer, AnswerStatus, Claim, Document, Evidence, Passage, Query, require_unique,
+    Answer, AnswerStatus, Document, Passage, Query, require_unique,
 )
 from legal_render import render_answer
+from legal_validate import validate_draft
 
 
 class CompletionText(Protocol):
@@ -63,22 +64,6 @@ missing_information непустые, вопрос optional, reason null. Для
 claims пустые, есть пробелы и вопрос. Для insufficient_evidence claims пустые,
 есть пробелы. Для refused_illegal/out_of_scope есть reason, нет пробелов/вопроса.
 """
-DRAFT_FIELDS = {"status", "claims", "missing_information", "clarification_question", "reason"}
-
-
-def _unique_object(pairs):
-    result = {}
-    for key, value in pairs:
-        if key in result:
-            raise ValueError("Повторяющийся ключ JSON")
-        result[key] = value
-    return result
-
-
-def _reject_constant(value):
-    raise ValueError("Некорректная константа JSON")
-
-
 def build_messages(
     query: Query, documents: Mapping[str, Document], passages: Sequence[Passage],
 ) -> list[dict[str, str]]:
@@ -107,46 +92,6 @@ def build_messages(
         {"role": "system", "content": SYSTEM_PROMPT},
         {"role": "user", "content": json.dumps(payload, ensure_ascii=False, allow_nan=False)},
     ]
-
-
-def _decode(
-    text: str, query: Query, passages: Mapping[str, Passage],
-) -> Answer:
-    if not isinstance(text, str):
-        raise ValueError("Ответ модели должен быть строкой JSON")
-    data = json.loads(text, object_pairs_hook=_unique_object, parse_constant=_reject_constant)
-    if not isinstance(data, dict) or set(data) != DRAFT_FIELDS:
-        raise ValueError("Поля черновика не соответствуют контракту")
-    status = AnswerStatus(data["status"])
-    if status is AnswerStatus.TECHNICAL_ERROR:
-        raise ValueError("Модель не определяет технические сбои сервиса")
-    if not isinstance(data["claims"], list) or not isinstance(data["missing_information"], list):
-        raise ValueError("Нужны массивы claims и missing_information")
-    claims = []
-    sources = []
-    used = set()
-    for item in data["claims"]:
-        if not isinstance(item, dict) or set(item) != {"text", "passage_ids"}:
-            raise ValueError("Некорректные поля утверждения")
-        if not isinstance(item["passage_ids"], list):
-            raise ValueError("passage_ids должен быть массивом")
-        claim = Claim(text=item["text"], passage_ids=tuple(item["passage_ids"]))
-        for pid in claim.passage_ids:
-            if pid not in passages:
-                raise ValueError("Утверждение ссылается на фрагмент вне контекста")
-            if pid not in used:
-                passage = passages[pid]
-                sources.append(Evidence(pid, passage.document_id, passage.text))
-                used.add(pid)
-        claims.append(claim)
-    # This local draft is validated and rendered before it leaves generate_answer.
-    body = "\n".join(claim.text for claim in claims) or data["clarification_question"] or data["reason"] or "Недостаточно подтверждающих сведений."
-    return Answer(
-        request_id=query.request_id, status=status, answer_text=body,
-        claims=tuple(claims), sources=tuple(sources),
-        missing_information=tuple(data["missing_information"]),
-        clarification_question=data["clarification_question"], reason=data["reason"],
-    )
 
 
 def _technical_error(query: Query, reason: str) -> Answer:
@@ -179,8 +124,7 @@ def generate_answer(
         # Boundary of an external service: do not echo messages, keys or raw errors.
         return _technical_error(query, "Сервис генерации недоступен или отклонил запрос.")
     try:
-        answer = _decode(completion.text, query, selected)
-        answer.validate_for(query, documents, selected)
+        answer = validate_draft(completion.text, query, documents, selected)
         return replace(answer, answer_text=render_answer(answer, documents, selected))
     except (ValueError, TypeError, KeyError, AttributeError, RecursionError):
         return _technical_error(query, "Не удалось проверить структуру и ссылки ответа модели.")
