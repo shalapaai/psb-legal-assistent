@@ -35,9 +35,10 @@ Ruff — dev-зависимость, его нет в ZIP и requirements пла
 Новые прямые зависимости — только с фиксированными версиями из
 `docs/materials/allowed-requirements.txt`.
 
-Обычный запуск solution.py сообщает о незавершённом batch-входе и завершается
-кодом 2 без submission.csv. Технический ZIP и CI готовы; поиск, юридический
-конвейер, CSV, Docker и HTTP-сервер реализуются следующими задачами.
+Запуск solution.py читает questions.csv и ZIP базы из DATA_DIR, выполняет поиск
+и вызывает общий движок, затем записывает submission.csv. Для непустого набора
+нужны настройки прокси из окружения; подробности — [batch.md](batch.md).
+React-интерфейс запускается отдельно на фикстурах; HTTP API ещё не подключён.
 
 ## Окружение
 
@@ -132,6 +133,15 @@ development-кейсов. tests/test_eval_cases.py проверяет источ
 превращается в technical_error без сырого текста модели.
 [Контракт и ограничения](validation.md), тесты: `tests/test_validation.py`.
 Автономный harness D1-E3 после подключения валидатора также прошёл все 6 сценариев.
+
+## Интерфейс D1-D2
+
+Node.js 22.12+; отдельные зависимости в frontend/package-lock.json.
+Из корня: `cd frontend`, `npm ci`, `npm run dev`.
+URL: http://127.0.0.1:5173/. Python-сервер на 8000 React-приложение не запускает.
+Сборка: `npm run build`. Браузерные проверки: `npx playwright install chromium`,
+`npm test`. Они не требуют живого API или ключей; подробнее —
+[frontend/README.md](../frontend/README.md).
 
 ## Batch D2-A1
 

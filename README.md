@@ -19,7 +19,7 @@ Python-ядро и одинаковые контракты. Готовы кар�
 - [BM25-поиск и оценка baseline](docs/search.md).
 - [Разбиение документов](docs/chunks.md).
 - [Загрузчик корпуса и проверка инвентаря](docs/corpus.md).
-- [Как посмотреть макеты и попробовать поиск](docs/local-preview.md).
+- [Как запустить интерфейс и попробовать поиск](docs/local-preview.md).
 - [Юридические проверки: 18 demo и 36 новых кейсов](eval/README.md).
 - [Приёмка R01–R42 и журнал сабмитов](docs/acceptance-checklist.md).
 - [Риски и открытые вопросы](docs/open-questions.md).
@@ -59,4 +59,5 @@ python3 -m venv .venv
 Запуск `.venv/bin/python solution.py` читает вопросы и базу из DATA_DIR (или data),
 создаёт submission.csv в рабочем каталоге. Для непустого набора нужен прокси из env.
 Полный путь проверен с подменным API; живой прокси и лимит всего batch ещё не проверены.
-HTTP-сервера и собранного frontend пока нет.ъ
+HTTP API ещё не подключён. React-интерфейс D1-D2 запускается на фикстурах:
+[команды и URL](frontend/README.md).
