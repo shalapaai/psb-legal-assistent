@@ -148,27 +148,32 @@ class BatchTests(unittest.TestCase):
             zipped.extractall(extracted)
         # Only runtime files exist in cwd. Use installed httpx, no tests/eval imports.
         code = r'''
-import sys, json, socket
-from unittest.mock import patch
+import sys, json, os
+from http.server import ThreadingHTTPServer, BaseHTTPRequestHandler
+from threading import Thread
 sys.path.insert(0, sys.argv[1])
-import httpx, legal_client, solution
-original = legal_client.ProxyClient
+import solution
 calls = []
-def handle(request):
-    calls.append(1)
-    payload = json.loads(request.content)
-    context = json.loads(payload['messages'][1]['content'])['context']
-    p = next(p for p in context if '10 дней' in p['text'])
-    draft = dict(status='answered', claims=[dict(text=p['text'], passage_ids=[p['passage_id']])],
-                 missing_information=[], clarification_question=None, reason=None)
-    return httpx.Response(200, json={'choices':[{'message':{'content':json.dumps(draft)},
-                                               'finish_reason':'stop'}]})
-def factory(settings):
-    return original(settings, transport=httpx.MockTransport(handle))
-with patch.object(legal_client, 'ProxyClient', factory), \
-     patch.object(socket.socket, 'connect', side_effect=RuntimeError('No network')):
-    status = solution.main([])
-assert len(calls) == 2, calls
+class Handler(BaseHTTPRequestHandler):
+    def do_POST(self):
+        calls.append(1)
+        request = json.loads(self.rfile.read(int(self.headers['Content-Length'])))
+        payload = json.loads(request['messages'][1]['content'])
+        if 'claims' in payload:
+            draft = {'supported': [True] * len(payload['claims'])}
+        else:
+            p = next(p for p in payload['context'] if '10 дней' in p['text'])
+            draft = dict(status='answered', claims=[dict(text=p['text'], passage_ids=[p['passage_id']])],
+                         missing_information=[], clarification_question=None, reason=None)
+        body = json.dumps({'choices':[{'message':{'content':json.dumps(draft)}, 'finish_reason':'stop'}]}).encode()
+        self.send_response(200); self.send_header('Content-Length', str(len(body))); self.end_headers(); self.wfile.write(body)
+    def log_message(self, *args): pass
+with ThreadingHTTPServer(('127.0.0.1', 0), Handler) as server:
+    thread = Thread(target=server.serve_forever, daemon=True); thread.start()
+    os.environ['LLM_BASE_URL'] = 'http://127.0.0.1:' + str(server.server_port) + '/v1'
+    try: status = solution.main([])
+    finally: server.shutdown(); thread.join()
+assert len(calls) == 4, calls
 raise SystemExit(status)
 '''
         env = {'PATH': os.defpath, 'DATA_DIR': str(data),
