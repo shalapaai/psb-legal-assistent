@@ -1,11 +1,13 @@
 import type { Answer, Query } from '../../shared/contracts'
 import { scenarios } from '../../mocks/catalog'
+import { apiMode, fixtureMode } from '../../shared/api/config'
+import { loadAnswerSources } from '../../shared/api/sources'
+
+export { fixtureMode } from '../../shared/api/config'
 
 export interface ChatApi {
   answer(query: Query, scenario: string, signal: AbortSignal): Promise<Answer>
 }
-
-export const fixtureMode = (import.meta.env.VITE_API_MODE ?? 'fixtures') === 'fixtures'
 
 export function technicalError(query: Query): Answer {
   return {
@@ -19,6 +21,32 @@ export function technicalError(query: Query): Answer {
 export function createChatApi(): ChatApi {
   return {
     async answer(query, scenarioName, signal) {
+      if (apiMode === 'live') {
+        const response = await fetch('/api/questions', {
+          method: 'POST', headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify(query), signal,
+        })
+        if (!response.ok) throw new Error('Answer service unavailable')
+        const answer = await response.json() as Answer
+        const statuses = ['answered', 'partial', 'clarification', 'insufficient_evidence',
+          'refused_illegal', 'out_of_scope', 'technical_error']
+        if (answer.request_id !== query.request_id || !statuses.includes(answer.status)
+          || typeof answer.answer_text !== 'string' || !answer.answer_text.trim()
+          || !Array.isArray(answer.claims) || !Array.isArray(answer.sources)
+          || !Array.isArray(answer.missing_information)) throw new Error('Invalid answer')
+        if (answer.answer_text.length > 10_000
+          || answer.missing_information.some(item => typeof item !== 'string')
+          || !(answer.reason === null || typeof answer.reason === 'string')
+          || !(answer.clarification_question === null || typeof answer.clarification_question === 'string')
+          || answer.sources.some(source => typeof source.document_id !== 'string'
+            || typeof source.passage_id !== 'string' || typeof source.quote !== 'string')
+          || answer.claims.some(claim => typeof claim.text !== 'string' || !Array.isArray(claim.passage_ids)
+            || claim.passage_ids.some(pid => !answer.sources.some(source => source.passage_id === pid)))) {
+          throw new Error('Invalid answer fields')
+        }
+        await loadAnswerSources(answer, signal)
+        return answer
+      }
       if (!fixtureMode) throw new Error('Live API is not configured')
       const scenario = scenarios.find(item => item.name === scenarioName)
       if (!scenario) throw new Error('Unknown fixture scenario')

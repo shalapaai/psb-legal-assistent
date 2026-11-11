@@ -43,10 +43,15 @@ class RetrievalEngine:
         self._documents = {d.document_id: d for d in documents}
         self._client = client
         self._top_k = top_k
+        self._passage_count = max(1, len(passages))
 
     def answer(self, query: Query) -> Answer:
-        # History belongs only to this Query; never retain previous request state.
         search_text = '\n'.join([m.content for m in query.history] + [query.question])
-        hits = self._index.search(search_text, top_k=self._top_k)
+        if any(did not in self._documents for did in query.document_ids):
+            raise ValueError('Неизвестный document_id')
+        limit = self._passage_count if query.document_ids else self._top_k
+        hits = self._index.search(search_text, top_k=limit)
+        if query.document_ids:
+            hits = tuple(hit for hit in hits if hit.document_id in query.document_ids)[:self._top_k]
         selected = tuple(self._index.passage(h.passage_id) for h in hits)
         return answer(query, client=self._client, documents=self._documents, passages=selected)
