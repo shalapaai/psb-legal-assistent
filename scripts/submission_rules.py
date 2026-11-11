@@ -12,7 +12,8 @@ MAX_BYTES = 128_000_000
 # Explicit inventory: adding a new runtime module requires a reviewed edit here.
 SUBMISSION_FILES = (
     "solution.py", "legal_contracts.py", "legal_engine.py",
-    "legal_config.py", "legal_client.py", "legal_loader.py", "legal_chunks.py", "requirements.txt",
+    "legal_config.py", "legal_client.py", "legal_loader.py", "legal_chunks.py",
+    "legal_generation.py", "legal_render.py", "requirements.txt",
 )
 IMPORT_NAMES = {
     "python-multipart": {"multipart", "python_multipart"},
