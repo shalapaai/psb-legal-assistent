@@ -1,19 +1,17 @@
 import { useId, useState } from 'react'
 import type { Answer } from '../../shared/contracts'
-import { catalog, scenarios } from '../../mocks/catalog'
+import { scenarios } from '../../mocks/catalog'
+import { SourceCard } from '../sources/SourceCard'
+import type { SourceReference } from '../sources/resolveSource'
 
-export function AnswerCard({ answer, retry, continueChat }: {
+export function AnswerCard({ answer, retry, continueChat, openSource }: {
   answer: Answer; retry: () => void; continueChat: () => void
+  openSource: (source: SourceReference, trigger: HTMLElement) => void
 }) {
   const [expanded, setExpanded] = useState<string | null>(null)
   const id = useId()
   const meta = scenarios.find(item => item.answer.status === answer.status)!.ui
   const gap = answer.status === 'clarification' ? 'Нужно уточнить' : 'Что пока не установлено'
-
-  function reveal(passageId: string) {
-    setExpanded(passageId)
-    requestAnimationFrame(() => document.getElementById(`${id}-${passageId}`)?.scrollIntoView({ block: 'nearest' }))
-  }
 
   return <article className={`answer-card answer-${answer.status}`} aria-label="Ответ ассистента">
     <div className="answer-heading"><span className="assistant-avatar" aria-hidden="true">П</span>
@@ -24,7 +22,11 @@ export function AnswerCard({ answer, retry, continueChat }: {
     {answer.claims.map((claim, index) => <p className="claim" key={index}>{claim.text}{' '}
       {claim.passage_ids.map(pid => {
         const number = answer.sources.findIndex(source => source.passage_id === pid) + 1
-        return <button className="citation" key={pid} onClick={() => reveal(pid)}
+        return <button className="citation" key={pid} onClick={event => {
+          setExpanded(pid)
+          const source = answer.sources.find(item => item.passage_id === pid)
+          if (source) openSource(source, event.currentTarget)
+        }}
           aria-label={`Показать основание ${number}`}>{number}</button>
       })}</p>)}
     {answer.missing_information.length > 0 && <div className="gap"><h3>{gap}</h3>
@@ -32,21 +34,11 @@ export function AnswerCard({ answer, retry, continueChat }: {
     {answer.clarification_question && <p className="clarification-question">{answer.clarification_question}</p>}
     {answer.sources.length > 0 && <section className="sources" aria-label="Основания ответа">
       <h3>Основания <span>{answer.sources.length}</span></h3>
-      {answer.sources.map((source, index) => {
-        const doc = catalog.documents.find(item => item.document_id === source.document_id)
-        const passage = catalog.passages.find(item => item.passage_id === source.passage_id)
-        if (!doc || !passage) return <p role="alert" key={source.passage_id}>Источник недоступен.</p>
-        const open = expanded === source.passage_id
-        return <div className="source-card" id={`${id}-${source.passage_id}`} key={source.passage_id}>
-          <button className="source-toggle" aria-expanded={open} aria-controls={`${id}-quote-${index}`}
-            onClick={() => setExpanded(open ? null : source.passage_id)}>
-            <span className="source-number">{index + 1}</span>
-            <span className="source-title">{doc.title}<small>{passage.locator ?? 'Фрагмент документа'} · {doc.version_label ? `Редакция ${doc.version_label}` : 'Редакция не обозначена'}</small></span>
-            <span className="source-chevron" aria-hidden="true">{open ? '−' : '+'}</span>
-          </button>
-          {open && <blockquote id={`${id}-quote-${index}`}>{source.quote}</blockquote>}
-        </div>
-      })}
+      {answer.sources.map((source, index) => <SourceCard key={source.passage_id}
+        source={source} number={index + 1} id={`${id}-${source.passage_id}`}
+        expanded={expanded === source.passage_id}
+        toggle={() => setExpanded(expanded === source.passage_id ? null : source.passage_id)}
+        open={openSource} />)}
     </section>}
     {answer.status === 'technical_error'
       ? <button className="action-button" onClick={retry}>Повторить вопрос <span aria-hidden="true">↻</span></button>

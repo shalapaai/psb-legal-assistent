@@ -8,8 +8,8 @@ export default defineConfig({
   reporter: 'list',
   use: { trace: 'retain-on-failure' },
   projects: [
-    { name: 'desktop', testMatch: 'chat.spec.ts', use: { ...devices['Desktop Chrome'], viewport: { width: 1440, height: 1000 }, baseURL: 'http://127.0.0.1:5187' } },
-    { name: 'mobile', testMatch: 'chat.spec.ts', use: { ...devices['Desktop Chrome'], viewport: { width: 390, height: 844 }, isMobile: true, hasTouch: true, baseURL: 'http://127.0.0.1:5187' } },
+    { name: 'desktop', testMatch: ['chat.spec.ts', 'document-viewer.spec.ts'], use: { ...devices['Desktop Chrome'], viewport: { width: 1440, height: 1000 }, baseURL: 'http://127.0.0.1:5187' } },
+    { name: 'mobile', testMatch: ['chat.spec.ts', 'document-viewer.spec.ts'], use: { ...devices['Desktop Chrome'], viewport: { width: 390, height: 844 }, isMobile: true, hasTouch: true, baseURL: 'http://127.0.0.1:5187' } },
     { name: 'unconfigured', testMatch: 'unconfigured.spec.ts', use: { ...devices['Desktop Chrome'], baseURL: 'http://127.0.0.1:5188' } },
   ],
   webServer: [

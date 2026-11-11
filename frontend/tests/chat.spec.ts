@@ -18,6 +18,8 @@ test('rent answer has two exact sources and unknown revision', async ({ page }, 
   await sendExample(page)
   await expect(page.getByText('Арендная плата составляет 450 000 рублей в месяц, включая НДС.', { exact: false })).toBeVisible()
   await page.getByRole('button', { name: 'Показать основание 2' }).click()
+  await expect(page.getByRole('dialog')).toBeVisible()
+  await page.getByRole('button', { name: 'Закрыть документ' }).click()
   await expect(page.locator('blockquote')).toContainText('не позднее 5-го числа текущего месяца')
   await expect(page.getByText('Редакция не обозначена', { exact: false })).toHaveCount(2)
   await page.getByRole('button', { expanded: true }).click()
