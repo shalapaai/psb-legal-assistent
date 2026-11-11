@@ -43,7 +43,7 @@ export function App() {
       <header className="topbar"><div><span className="eyebrow">РАБОТА С ДОКУМЕНТАМИ</span><h1>Юридический ассистент</h1></div>
         <span className={`mode-badge ${fixtureMode ? '' : 'mode-disabled'}`}><span aria-hidden="true" />{fixtureMode ? 'Демонстрация' : 'Сервис не подключён'}</span></header>
       <div className="mode-notice" role="note"><span aria-hidden="true">ⓘ</span>
-        {fixtureMode ? 'Ответы подготовлены заранее. Выберите пример слева: текст вопроса не меняет демонстрационный ответ.' : 'Сервис ответов ещё не подключён. Демонстрационные ответы отключены.'}</div>
+        {fixtureMode ? 'Ответы подготовлены заранее. Выберите пример: текст вопроса не меняет демонстрационный ответ.' : 'Сервис ответов ещё не подключён. Демонстрационные ответы отключены.'}</div>
       <main id="main-content" className={`chat-content ${chat.turns.length ? 'has-conversation' : ''}`}>
         {!chat.turns.length && <section className="welcome" aria-labelledby="welcome-title">
           <div className="welcome-emblem" aria-hidden="true"><svg width="31" height="34" viewBox="0 0 31 34" fill="none"><path d="M15.5 2v27M5 8h21M7 8l-5 11h10L7 8Zm17 0-5 11h10L24 8ZM9 32h13" stroke="currentColor" strokeWidth="1.6" strokeLinecap="round" strokeLinejoin="round" /></svg></div>

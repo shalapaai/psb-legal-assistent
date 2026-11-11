@@ -44,3 +44,25 @@ jobs:
           path: artifacts/submission.zip
           if-no-files-found: error
           retention-days: 7
+
+  frontend:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    defaults:
+      run:
+        working-directory: frontend
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-node@v6
+        with:
+          node-version: '22'
+          cache: npm
+          cache-dependency-path: frontend/package-lock.json
+      - name: Установить frontend зависимости
+        run: npm ci
+      - name: Проверить типы и собрать интерфейс
+        run: npm run build
+      - name: Установить Chromium
+        run: npx playwright install --with-deps chromium
+      - name: Проверить чат в браузере
+        run: npm test

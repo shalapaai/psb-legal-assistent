@@ -132,3 +132,12 @@ development-кейсов. tests/test_eval_cases.py проверяет источ
 превращается в technical_error без сырого текста модели.
 [Контракт и ограничения](validation.md), тесты: `tests/test_validation.py`.
 Автономный harness D1-E3 после подключения валидатора также прошёл все 6 сценариев.
+
+## Интерфейс D1-D2
+
+Node.js 22.12+; отдельные зависимости в frontend/package-lock.json.
+Из корня: `cd frontend`, `npm ci`, `npm run dev`.
+URL: http://127.0.0.1:5173/. Python-сервер на 8000 React-приложение не запускает.
+Сборка: `npm run build`. Браузерные проверки: `npx playwright install chromium`,
+`npm test`. Они не требуют живого API или ключей; подробнее —
+[frontend/README.md](../frontend/README.md).
