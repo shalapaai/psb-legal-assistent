@@ -159,7 +159,8 @@ query = Query(request_id="001", question="Какая арендная плата
 # row = result.to_submission_row()     # batch
 ```
 
-Сейчас `answer()` поднимает `EngineNotConfigured`. JSON-фикстура — вручную
+Без зависимостей `answer()` поднимает `EngineNotConfigured`. С явно переданными
+client, documents и passages работает [генерация D1-C2](generation.md). JSON-фикстура — вручную
 подготовленный тестовый пример по выданному договору, не результат вызова LLM.
 Она подходит frontend и проверкам контракта, но не заменяет живую приёмку.
 

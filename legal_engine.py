@@ -1,8 +1,10 @@
-"""Shared engine boundary; retrieval and generation arrive in later tasks."""
+"""Shared engine boundary with explicit selected context; retrieval comes later."""
 
+from collections.abc import Mapping, Sequence
 from typing import Protocol
 
-from legal_contracts import Answer, Query
+from legal_contracts import Answer, Document, Passage, Query
+from legal_generation import Completer, generate_answer
 
 
 class Engine(Protocol):
@@ -15,8 +17,14 @@ class EngineNotConfigured(RuntimeError):
     """The project skeleton has no connected retrieval/generation pipeline yet."""
 
 
-def answer(query: Query) -> Answer:
-    """Single boundary for batch and web; no fake legal answers in the scaffold."""
+def answer(
+    query: Query, *, client: Completer | None = None,
+    documents: Mapping[str, Document] | None = None,
+    passages: Sequence[Passage] | None = None, deadline: float | None = None,
+) -> Answer:
+    """Single boundary for batch/web, with explicitly selected context and client."""
     if not isinstance(query, Query):
         raise TypeError("Ожидается Query")
-    raise EngineNotConfigured("Поиск и генерация ещё не подключены к общему движку")
+    if client is None or documents is None or passages is None:
+        raise EngineNotConfigured("Передайте клиент и отобранный контекст; автоматический поиск ещё не подключён")
+    return generate_answer(query, documents, passages, client, deadline=deadline)
