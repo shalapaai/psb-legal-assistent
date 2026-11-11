@@ -1,0 +1,41 @@
+{
+  "source_commit": "c63689f59b5c00dbb89a0f770b8300b13bd29c37",
+  "artifact_sha256": "cc26add85a0af97ca0805d7c93d38be04c810be6d60439b9f3bccf1c3b9c936a",
+  "artifact_bytes": 30493,
+  "files": [
+    "legal_batch.py",
+    "legal_chunks.py",
+    "legal_client.py",
+    "legal_config.py",
+    "legal_contracts.py",
+    "legal_engine.py",
+    "legal_generation.py",
+    "legal_loader.py",
+    "legal_render.py",
+    "legal_search.py",
+    "legal_validate.py",
+    "requirements.txt",
+    "solution.py"
+  ],
+  "prepared_at_msk": "2026-11-12T02:20:21+03:00",
+  "status": "unknown",
+  "platform_quota": "not_checked",
+  "live_model_called": false,
+  "exact_archive_batch_check": "passed_with_local_test_proxy",
+  "tracked_python_tests": 184,
+  "tracked_python_tests_result": "passed",
+  "artifact": "artifacts/submission.zip",
+  "attempt_id": "2026-11-12-01",
+  "platform_message": "Ошибка скоринга сабмита. Попробуйте позже",
+  "quota": {
+    "date_msk": "2026-11-12",
+    "used": 1,
+    "remaining": 4,
+    "source": "user_confirmation"
+  },
+  "submitted_at_msk": null,
+  "submission_id": null,
+  "score": null,
+  "resubmitted": false,
+  "cause": "unknown_no_platform_logs"
+}
