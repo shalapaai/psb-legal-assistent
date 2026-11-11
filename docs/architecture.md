@@ -35,6 +35,7 @@ legal_contracts.py              общие типы и структурные и
 legal_engine.py                 граница движка и явное состояние «не подключён»
 legal_config.py                 проверка окружения и алиасов, без чтения .env
 legal_client.py                 общий httpx-прокси: генерация, embeddings, rerank
+legal_loader.py                 локальный ZIP → Document и инвентарь SHA-256
 solution.py                     корневой batch-вход; пока диагностика каркаса
 requirements.txt                только разрешённые зависимости с версиями
 requirements-dev.txt            инструменты CI, не включаются в ZIP
