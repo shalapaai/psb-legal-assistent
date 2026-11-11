@@ -1,4 +1,5 @@
 # Технический ZIP и CI: D1-A3
+
 ```bash
 .venv/bin/python -m pip install -r requirements-dev.txt
 .venv/bin/python -m ruff check .
