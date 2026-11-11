@@ -11,6 +11,7 @@ Python-ядро и одинаковые контракты. Готовы кар�
 - [Единые контракты v0.1](docs/contracts.md).
 - [Настройки, прокси и ограничения доступа](docs/proxy.md).
 - [Сборка ZIP и CI](docs/submission.md).
+- [Разбиение документов](docs/chunks.md).
 - [Загрузчик корпуса и проверка инвентаря](docs/corpus.md).
 - [Как запускать проверки](docs/development.md).
 - [Как брать задачи и делать PR](docs/contributing.md).
