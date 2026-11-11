@@ -1,0 +1,132 @@
+"""Reusable offline BM25 index over the shared Document/Passage contracts."""
+
+import argparse
+from collections import Counter, defaultdict
+from collections.abc import Iterable
+from dataclasses import dataclass
+import json
+import math
+import re
+
+from legal_contracts import Contract, Document, Passage, require_unique
+
+_DASHES = str.maketrans({c: '-' for c in '‐‑‒–—−'})
+_WORD = re.compile(r'[^\W_]+(?:[.,]\d+)*', re.UNICODE)
+_NUMBER = re.compile(r'(?<![\w])([а-яa-z]{1,8})\s*-\s*(\d{1,6})\s*[/\-]\s*(\d{4})(?!\d)')
+
+
+def _normalize(text: str) -> str:
+    return text.casefold().replace('ё', 'е').translate(_DASHES)
+
+
+def tokenize(text: str) -> tuple[str, ...]:
+    """Search normalization only; source text and offsets remain unchanged."""
+    return tuple(_WORD.findall(_normalize(text)))
+
+
+def document_numbers(text: str) -> frozenset[str]:
+    return frozenset(f'{prefix}-{number}/{year}' for prefix, number, year in
+                     _NUMBER.findall(_normalize(text).replace('_', ' ')))
+
+
+@dataclass(frozen=True, slots=True)
+class SearchHit(Contract):
+    passage_id: str
+    document_id: str
+    score: float
+    exact_document_number: bool
+
+
+class SearchIndex:
+    """Build once at startup and reuse for all queries; no mutable query state.
+
+    Ranking: exact document-number match first, then BM25 descending, then
+    passage_id ascending. score is raw BM25, not a probability or legal verdict.
+    Number matches are candidates, not a filter: linked amendments can share
+    a number, and other relevant documents are retained for later retrieval.
+    """
+
+    def __init__(self, documents: Iterable[Document], passages: Iterable[Passage]):
+        documents = tuple(documents)
+        passages = tuple(passages)
+        require_unique(tuple(d.document_id for d in documents), 'documents')
+        require_unique(tuple(p.passage_id for p in passages), 'passages')
+        self._documents = {d.document_id: d for d in documents}
+        self._passages = {p.passage_id: p for p in passages}
+        self._postings = defaultdict(list)
+        self._number_postings = defaultdict(set)
+        self._lengths = {}
+        for p in passages:
+            if p.document_id not in self._documents:
+                raise ValueError('Фрагмент ссылается на неизвестный документ')
+            d = self._documents[p.document_id]
+            p.validate_in(d)
+            terms = tokenize(' '.join((d.title, d.source_name, p.locator or '', p.text)))
+            self._lengths[p.passage_id] = len(terms)
+            for term, frequency in Counter(terms).items():
+                self._postings[term].append((p.passage_id, frequency))
+            # Only source identity/header, never numbers mentioned in body clauses.
+            for number in document_numbers(d.title + ' ' + d.source_name):
+                self._number_postings[number].add(p.passage_id)
+        self._count = len(passages)
+        self._average_length = sum(self._lengths.values()) / self._count if self._count else 1
+        self._average_length = self._average_length or 1
+        self._idf = {
+            term: math.log1p((self._count - len(postings) + 0.5) / (len(postings) + 0.5))
+            for term, postings in self._postings.items()
+        }
+
+    def passage(self, passage_id: str) -> Passage:
+        return self._passages[passage_id]
+
+    def document(self, document_id: str) -> Document:
+        return self._documents[document_id]
+
+    def search(self, query: str, *, top_k: int = 4) -> tuple[SearchHit, ...]:
+        if not isinstance(query, str):
+            raise TypeError('Вопрос должен быть строкой')
+        if type(top_k) is not int or top_k <= 0:
+            raise ValueError('top_k должен быть положительным целым')
+        scores = defaultdict(float)
+        for term in set(tokenize(query)):
+            for pid, frequency in self._postings.get(term, ()):
+                length = self._lengths[pid]
+                denominator = frequency + 1.5 * (0.25 + 0.75 * length / self._average_length)
+                scores[pid] += self._idf[term] * frequency * 2.5 / denominator
+        exact = set()
+        for number in document_numbers(query):
+            exact.update(self._number_postings.get(number, ()))
+        candidates = set(scores) | exact
+        ordered = sorted(candidates, key=lambda pid: (pid not in exact, -scores[pid], pid))
+        return tuple(SearchHit(pid, self._passages[pid].document_id, scores[pid], pid in exact)
+                     for pid in ordered[:top_k])
+
+
+def main(argv: list[str] | None = None) -> int:
+    from legal_chunks import chunk_documents
+    from legal_loader import CorpusError, load_corpus
+
+    parser = argparse.ArgumentParser(description='Локальный BM25-поиск без модели и БД')
+    parser.add_argument('--data-dir')
+    parser.add_argument('--query', action='append', required=True)
+    parser.add_argument('--top-k', type=int, default=4)
+    args = parser.parse_args(argv)
+    try:
+        corpus = load_corpus(args.data_dir)
+        index = SearchIndex(corpus.documents, chunk_documents(corpus.documents))
+        output = []
+        for query in args.query:
+            hits = index.search(query, top_k=args.top_k)
+            output.append({'query': query, 'hits': [hit.to_dict() | {
+                'source_name': index.document(hit.document_id).source_name,
+                'text': index.passage(hit.passage_id).text,
+                'locator': index.passage(hit.passage_id).locator,
+            } for hit in hits]})
+    except (CorpusError, ValueError) as exc:
+        parser.exit(2, str(exc) + '\n')
+    print(json.dumps(output, ensure_ascii=False, indent=2))
+    return 0
+
+
+if __name__ == '__main__':
+    raise SystemExit(main())
