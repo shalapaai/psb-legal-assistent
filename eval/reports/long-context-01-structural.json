@@ -1,0 +1,121 @@
+{
+  "scope": "Known source-span completeness only, not LLM judge quality",
+  "source_commit": "e706405bc4fa4dd096ee1202b190b2a67bc96ec9",
+  "dataset_sha256": "f0c5c87c8a556edee8e9f75ae34d2bb3e61d269f3d9eb528abe9df569aa95430",
+  "runtime_sha256": {
+    "legal_batch.py": "c3b44107a57f0b9e36084d52f1dbf94e0b6c9b35cbc4593df3bdfcf92cf90e87",
+    "legal_chunks.py": "ba666a65ece1694279e22bb5d4344eb72965c60bad1a28e687e4d16482d08ed1",
+    "legal_client.py": "1e47f07d7273d05bf711cf74c08c140ea1fc44697093cadf0f4f1d80e9fe48dd",
+    "legal_config.py": "9c81e5318c0c09c43c26dd2e97f5caf60cb92fe8bdc49e8c23c19674315b80df",
+    "legal_contracts.py": "cc629cc263b74f844601c2f938041b177a9dce2a179440fad92fd392e82752a0",
+    "legal_engine.py": "bce0a0e78596e213080365b77be17f6ad80000467b5b109e71d0d40c88b2594c",
+    "legal_entities.py": "eb8a53687a9fd0823b848806afe206f3feea714e014671c465ed38f48de475d2",
+    "legal_generation.py": "96fa2fbc77c40db278929a1962a5ea445129fbbbbd8ad09a97f5f2b2c0e73dd9",
+    "legal_history.py": "232876102f6923b1bf049290d99ec64380e765cd2b9de86f6dad3cf621db0856",
+    "legal_loader.py": "c35c36890210af09f1594295145fafe6d52d82be18e13f22ca1ef1599e093698",
+    "legal_policy.py": "b2b7a265ba3a388a2d1f4bc2a6eb1b1323ab652dd13e4ea57536a25f359f7613",
+    "legal_render.py": "a60bb13c5dc3d645af7fd4620c6eb24739bc05f640b7e39452cf4339b44ed0e4",
+    "legal_retrieval.py": "d291a638b6ae7b7794c9310db246be8b56cf79a10e3683539f8898cddea84c2e",
+    "legal_search.py": "ea554eb873602e39f5ff374864cd6793d8a8c00bc5c457f4b0ea0b2f7b919cb7",
+    "legal_timeline.py": "7693e44b8c47593538a759c347b6731d39e13c6167c82de8b8676f9f98242bf3",
+    "legal_validate.py": "3c459fddded7a9ca19837d4a89417a6d3270013da5bd411921de9945c8080f27"
+  },
+  "passed": 10,
+  "total": 10,
+  "evidence_covered": 31,
+  "evidence_total": 31,
+  "mean_context_characters": 28634,
+  "max_context_characters": 31965,
+  "cases": [
+    {
+      "case_id": "vat-transport",
+      "passed": true,
+      "evidence_total": 4,
+      "evidence_missing": [],
+      "missing_body_recognized": true,
+      "context_characters": 27191,
+      "incomplete_units": 1
+    },
+    {
+      "case_id": "vat-export",
+      "passed": true,
+      "evidence_total": 3,
+      "evidence_missing": [],
+      "missing_body_recognized": true,
+      "context_characters": 31170,
+      "incomplete_units": 2
+    },
+    {
+      "case_id": "vat-space",
+      "passed": true,
+      "evidence_total": 3,
+      "evidence_missing": [],
+      "missing_body_recognized": true,
+      "context_characters": 31965,
+      "incomplete_units": 3
+    },
+    {
+      "case_id": "vat-food",
+      "passed": true,
+      "evidence_total": 3,
+      "evidence_missing": [],
+      "missing_body_recognized": true,
+      "context_characters": 24134,
+      "incomplete_units": 1
+    },
+    {
+      "case_id": "vat-usn",
+      "passed": true,
+      "evidence_total": 3,
+      "evidence_missing": [],
+      "missing_body_recognized": true,
+      "context_characters": 31018,
+      "incomplete_units": 1
+    },
+    {
+      "case_id": "profit-it",
+      "passed": true,
+      "evidence_total": 3,
+      "evidence_missing": [],
+      "missing_body_recognized": true,
+      "context_characters": 31878,
+      "incomplete_units": 13
+    },
+    {
+      "case_id": "profit-dividend",
+      "passed": true,
+      "evidence_total": 4,
+      "evidence_missing": [],
+      "missing_body_recognized": true,
+      "context_characters": 28774,
+      "incomplete_units": 0
+    },
+    {
+      "case_id": "profit-bonds",
+      "passed": true,
+      "evidence_total": 4,
+      "evidence_missing": [],
+      "missing_body_recognized": true,
+      "context_characters": 29631,
+      "incomplete_units": 0
+    },
+    {
+      "case_id": "profit-shares",
+      "passed": true,
+      "evidence_total": 3,
+      "evidence_missing": [],
+      "missing_body_recognized": true,
+      "context_characters": 18649,
+      "incomplete_units": 0
+    },
+    {
+      "case_id": "missing-body",
+      "passed": true,
+      "evidence_total": 1,
+      "evidence_missing": [],
+      "missing_body_recognized": true,
+      "context_characters": 31931,
+      "incomplete_units": 4
+    }
+  ]
+}
