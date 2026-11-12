@@ -1,0 +1,101 @@
+"""Deterministic contract identity and conservative counterparty disambiguation."""
+
+from dataclasses import dataclass
+import re
+from collections.abc import Sequence
+
+from legal_contracts import Document, DocumentKind, MessageRole, Query
+from legal_search import document_numbers
+
+_PARTY = re.compile(r'\b(?:ООО|ПАО|АО|ОАО|ЗАО)\s*[«"“]([^»"”]+)[»"”]', re.I)
+_DASHES = str.maketrans({c: '-' for c in '‐‑‒–—−'})
+
+
+def _words(text: str) -> tuple[str, ...]:
+    words = re.findall(r'[а-яa-z0-9]+', text.casefold().replace('ё', 'е').translate(_DASHES))
+    result = []
+    for word in words:
+        for ending in ('ого', 'ому', 'ыми', 'ами', 'ый', 'ий', 'ой', 'ым', 'им', 'ом', 'ам', 'ах', 'а', 'у', 'е', 'ы', 'и'):
+            if word.endswith(ending) and len(word) - len(ending) >= 4:
+                word = word[:-len(ending)]
+                break
+        result.append(word)
+    return tuple(result)
+
+
+def _contains(words: tuple[str, ...], name: tuple[str, ...]) -> bool:
+    return any(words[i:i + len(name)] == name for i in range(len(words) - len(name) + 1))
+
+
+@dataclass(frozen=True, slots=True)
+class ContractIdentity:
+    document_id: str
+    numbers: frozenset[str]
+    party_names: tuple[str, ...]
+    title: str
+
+
+@dataclass(frozen=True, slots=True)
+class IdentityMatch:
+    status: str
+    document_ids: tuple[str, ...] = ()
+    candidates: tuple[ContractIdentity, ...] = ()
+
+
+class DocumentIdentityIndex:
+    def __init__(self, documents: Sequence[Document]):
+        self._documents = tuple(documents)
+        identities = []
+        for document in documents:
+            header = document.text.splitlines()[0].strip()
+            if document.kind is not DocumentKind.COMPANY or not header.casefold().startswith('договор'):
+                continue
+            preamble = re.split(r'(?m)^\s*1[.)]\s', document.text, maxsplit=1)[0]
+            names = tuple(dict.fromkeys(_PARTY.findall(preamble)))
+            identities.append(ContractIdentity(document.document_id,
+                document_numbers(header + ' ' + document.source_name), names, document.title))
+        self.identities = tuple(sorted(identities, key=lambda item: item.document_id))
+
+    def resolve(self, text: str, allowed_ids: tuple[str, ...] = ()) -> IdentityMatch:
+        identities = tuple(i for i in self.identities if not allowed_ids or i.document_id in allowed_ids)
+        numbers = document_numbers(text)
+        words = _words(text)
+        exact_names = {name for identity in identities for name in identity.party_names
+                       if _contains(words, _words(name))}
+        exact = tuple(i for i in identities if set(i.party_names) & exact_names)
+        numbered = tuple(i for i in identities if i.numbers & numbers)
+        partial = tuple(i for i in identities if any(
+            len(_words(name)) > 1 and _words(name)[0] in words for name in i.party_names))
+        if numbered:
+            if exact and not {i.document_id for i in numbered} & {i.document_id for i in exact}:
+                return IdentityMatch('conflict', candidates=tuple(dict.fromkeys(numbered + exact)))
+            chosen = numbered
+        elif numbers and re.search(r'договор', text, re.I) and not numbered:
+            return IdentityMatch('unknown_number')
+        elif exact:
+            chosen = exact
+            if len(chosen) > 1 and len(exact_names) == 1:
+                return IdentityMatch('ambiguous', candidates=chosen)
+        elif len(partial) > 1:
+            return IdentityMatch('ambiguous', candidates=partial)
+        elif partial:
+            chosen = partial
+        else:
+            return IdentityMatch('unmatched')
+        selected = {i.document_id for i in chosen}
+        family_numbers = set().union(*(i.numbers for i in chosen))
+        selected.update(d.document_id for d in self._documents
+                        if document_numbers(d.title + ' ' + d.source_name) & family_numbers
+                        and (not allowed_ids or d.document_id in allowed_ids))
+        return IdentityMatch('exact', tuple(sorted(selected)), chosen)
+
+    def resolve_query(self, query: Query) -> IdentityMatch:
+        result = self.resolve(query.question, query.document_ids)
+        if result.status != 'unmatched':
+            return result
+        for message in reversed(query.history):
+            if message.role is MessageRole.USER:
+                result = self.resolve(message.content, query.document_ids)
+                if result.status != 'unmatched':
+                    return result
+        return result
