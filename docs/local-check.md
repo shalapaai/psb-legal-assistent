@@ -94,3 +94,9 @@ Harness дополнительно блокирует socket connect/connect_ex/
 игнорирование реальных env-настроек и отсутствие контрольного секрета в отчёте.
 Новые проверки входят в обычный unittest discover и существующий CI. tests/,
 scripts/ и JSON-отчёт не входят в runtime ZIP; явный список runtime не изменён.
+
+## Дополнительная проверка D2-E1
+
+Для полного запуска перенесённого ZIP в чистом окружении используйте
+[submission-gate.md](submission-gate.md). Обычный `check_submission.py` без
+`--runtime-python` проверяет только упаковку и импорты, без batch.
