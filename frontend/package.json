@@ -11,7 +11,8 @@
     "build": "tsc --noEmit && vite build",
     "preview": "vite preview --host 127.0.0.1 --port 4173 --strictPort",
     "test": "playwright test",
-    "test:contracts": "playwright test --config=playwright.contract.config.ts"
+    "test:contracts": "playwright test --config=playwright.contract.config.ts",
+    "test:stack": "VITE_API_MODE=live npm run build && playwright test --config=playwright.stack.config.ts"
   },
   "dependencies": {
     "react": "19.3.1",
