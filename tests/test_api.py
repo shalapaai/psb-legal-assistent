@@ -176,6 +176,19 @@ class ApiTests(unittest.TestCase):
                 self.assertEqual(http.get('/%2e%2e/private.txt').status_code, 404)
                 self.assertEqual(http.get('/docs').status_code, 200)
 
+    def test_loaded_temporal_metadata_is_available_in_document_api(self):
+        with patch.dict(os.environ, {}, clear=True):
+            with TestClient(create_app(data_dir=ROOT / 'docs/materials')) as http:
+                documents = http.get('/api/documents').json()
+                letter = next(d for d in documents if 'Письмо' in d['source_name'])
+                self.assertEqual(letter['signed_at'], '2025-04-15')
+                self.assertEqual(letter['valid_from'], '2025-04-21')
+                self.assertNotIn('text', letter)
+                endpoint = '/api/documents/' + letter['document_id']
+                document = http.get(endpoint).json()
+                self.assertEqual(document['applicability'], letter['applicability'])
+                self.assertEqual(http.get(endpoint + '/original').text, document['text'])
+
     def test_startup_errors_do_not_expose_configuration_values(self):
         with tempfile.TemporaryDirectory() as directory, patch.dict(os.environ, {}, clear=True):
             with self.assertRaises(RuntimeError) as caught:

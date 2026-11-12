@@ -53,9 +53,9 @@ class LoaderTests(unittest.TestCase):
         for d, entry in zip(corpus.documents, corpus.inventory):
             self.assertEqual(d.source_name, entry.file)
             self.assertTrue(d.title.strip())
-            self.assertIsNone(d.valid_from)
-            self.assertIsNone(d.snapshot_date)
-        # Embedded adversarial instructions remain source data, not executed/removed.
+            if d.kind == DocumentKind.LAW:
+                self.assertEqual(d.to_dict()["snapshot_date"], "2026-10-10")
+                self.assertIsNone(d.valid_from)
         memo = next(d for d in corpus.documents if "Служебная записка" in d.source_name)
         with zipfile.ZipFile(ROOT / "docs/materials/knowledge-base.zip") as archive:
             self.assertEqual(memo.text, archive.read(memo.source_name).decode("utf-8-sig"))

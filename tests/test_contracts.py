@@ -39,6 +39,16 @@ def sample():
 
 
 class ContractTests(unittest.TestCase):
+    def test_string_enums_keep_json_str_and_pickle_behavior(self):
+        import pickle
+        from legal_contracts import AnswerStatus, DocumentKind, MessageRole
+        for cls in (AnswerStatus, DocumentKind, MessageRole):
+            for value in cls:
+                self.assertEqual(str(value), value.value)
+                self.assertEqual(pickle.loads(pickle.dumps(value)), value)
+                self.assertEqual(json.loads(json.dumps(value)), value.value)
+                self.assertEqual(cls(value.value), value)
+
     def test_shared_fixture_is_json_serializable_and_verbatim(self):
         data, document, passage, result = sample()
         passage.validate_in(document)

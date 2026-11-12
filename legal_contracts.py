@@ -8,8 +8,13 @@ from collections import Counter
 from collections.abc import Mapping
 from dataclasses import dataclass, fields, is_dataclass
 from datetime import date
-from enum import StrEnum
+from enum import Enum
 import json
+
+class _StringEnum(str, Enum):
+    def __str__(self) -> str:
+        return self.value
+
 
 SCHEMA_VERSION = "0.2"
 
@@ -51,7 +56,7 @@ def _json_value(value):
         return {field.name: _json_value(getattr(value, field.name)) for field in fields(value)}
     if isinstance(value, date):
         return value.isoformat()
-    if isinstance(value, StrEnum):
+    if isinstance(value, _StringEnum):
         return value.value
     if isinstance(value, tuple):
         return [_json_value(item) for item in value]
@@ -68,17 +73,17 @@ class Contract:
         return json.dumps(self.to_dict(), ensure_ascii=False, allow_nan=False)
 
 
-class MessageRole(StrEnum):
+class MessageRole(_StringEnum):
     USER = "user"
     ASSISTANT = "assistant"
 
 
-class DocumentKind(StrEnum):
+class DocumentKind(_StringEnum):
     COMPANY = "company"
     LAW = "law"
 
 
-class AnswerStatus(StrEnum):
+class AnswerStatus(_StringEnum):
     ANSWERED = "answered"
     PARTIAL = "partial"
     CLARIFICATION = "clarification"
