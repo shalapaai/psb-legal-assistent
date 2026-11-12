@@ -1,0 +1,4 @@
+id,category,status,evidence,next_task
+risk-01,missing_conditions,confirmed_implementation_gap,"Long-law context is passage-based; parent constraints are not expanded. Frequency of wrong answers unmeasured.",D3-B1
+risk-02,false_refusal,unmeasured,"No live answer set available. Scripted verifier tests cannot estimate false refusals.",D3-C2
+risk-03,unsupported_claim,unmeasured,"No reviewed live answers available. Exact citations and local coverage do not prove entailment.",D3-C1
