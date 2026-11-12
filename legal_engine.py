@@ -7,6 +7,7 @@ import re
 
 from legal_contracts import Answer, AnswerStatus, Document, Passage, Query
 from legal_entities import DocumentIdentityIndex
+from legal_history import retrieval_text
 from legal_render import render_answer
 from legal_generation import Completer, generate_answer
 
@@ -71,7 +72,7 @@ class RetrievalEngine:
                             clarification_question=question)
             return replace(result, answer_text=render_answer(result, {}, {}))
         effective = replace(query, document_ids=identity.document_ids) if identity.status == 'exact' else query
-        search_text = '\n'.join([m.content for m in query.history] + [query.question])
+        search_text = retrieval_text(query)
         limit = self._passage_count if effective.document_ids else self._top_k
         hits = self._index.search(search_text, top_k=limit)
         if effective.document_ids:
