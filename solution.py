@@ -13,11 +13,15 @@ def main(argv: list[str] | None = None) -> int:
     from legal_batch import DEFAULT_BATCH_TIMEOUT_SECONDS, run_batch
     parser.add_argument('--timeout-seconds', type=float, default=DEFAULT_BATCH_TIMEOUT_SECONDS,
                         help='Общий бюджет batch: больше 0, не более 1170 секунд; 30 секунд оставлены на завершение')
+    parser.add_argument('--report', type=Path, help='Отдельный JSON технического отчёта; не CSV')
+    parser.add_argument('--run-mode', choices=('unverified', 'synthetic', 'live'), default='unverified')
+    parser.add_argument('--revision', help='Полный Git hash, явно указанный автором прогона')
     args = parser.parse_args(argv)
 
     data_dir = args.data_dir or Path(os.environ.get('DATA_DIR') or 'data')
     try:
-        count = run_batch(data_dir, args.output, timeout_seconds=args.timeout_seconds)
+        count = run_batch(data_dir, args.output, timeout_seconds=args.timeout_seconds,
+                          report_path=args.report, run_mode=args.run_mode, revision=args.revision)
     except Exception:
         # Configuration, input and infrastructure failures must not leak values.
         print('Batch не выполнен: проверьте questions.csv, архив базы, env и доступ к выходному каталогу.',

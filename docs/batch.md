@@ -1,5 +1,9 @@
 # Batch-вход: D2-A1
 
+Для отдельного технического JSON с версиями, временем, вызовами и usage D3-A3
+см. [observability.md](observability.md). CSV сохраняет прежний контракт;
+отчёт включается только флагом `--report`.
+
 ```bash
 .venv/bin/python solution.py
 ```
