@@ -40,7 +40,10 @@ class SubmissionContractTests(unittest.TestCase):
 
     def test_malformed_empty_oversized_and_technical_answers_fail(self):
         for row in [('1', ''), ('1', '  '), ('1', 'я' * 10001), ('1',), ('1', 'x', 'extra'),
-                    ('1', 'Не удалось сформировать проверяемый ответ. Повторите запрос позже.')]:
+                    ('1', 'Не удалось сформировать проверяемый ответ. Повторите запрос позже.'),
+                    ('1', 'Не удалось завершить обработку запроса из-за технического сбоя.'),
+                    ('1', 'Не удалось обработать запрос в пределах общего бюджета времени.'),
+                    ('1', 'Технический результат: обработка запроса ещё не завершена.')]:
             with self.subTest(length=len(row)):
                 self.write([row])
                 with self.assertRaises(SubmissionError):

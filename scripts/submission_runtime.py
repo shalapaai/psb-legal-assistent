@@ -67,7 +67,13 @@ def validate_csv(path: Path, ids: list[str]) -> dict:
     if any(set(r) != {'id', 'answer'} or not isinstance(r['answer'], str)
            or not r['answer'].strip() or len(r['answer']) > 10_000 for r in rows):
         raise SubmissionError('CSV malformed, empty or over limit')
-    errors = sum(r['answer'].startswith('Не удалось сформировать проверяемый ответ.') for r in rows)
+    errors = sum(r['answer'].startswith((
+        'Не удалось сформировать проверяемый ответ.',
+        'Не удалось завершить обработку запроса из-за технического сбоя.',
+        'Не удалось обработать запрос в пределах общего бюджета времени.',
+        'Не удалось обработать запрос из-за технического сбоя.',
+        'Технический результат: обработка запроса ещё не завершена.',
+    )) for r in rows)
     if errors:
         raise SubmissionError('Batch silently returned technical errors')
     return {'rows': len(rows), 'all_ids_in_order': True, 'technical_errors': errors,

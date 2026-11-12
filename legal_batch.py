@@ -10,6 +10,10 @@ from legal_contracts import Answer, AnswerStatus, Query
 from legal_engine import Engine
 from legal_history import parse_question as _query
 
+PLATFORM_TIMEOUT_SECONDS = 1200
+FINALIZATION_RESERVE_SECONDS = 30
+DEFAULT_BATCH_TIMEOUT_SECONDS = PLATFORM_TIMEOUT_SECONDS - FINALIZATION_RESERVE_SECONDS
+
 
 class BatchError(ValueError):
     """Safe input/output diagnostics; no raw row values or provider messages."""
@@ -92,6 +96,16 @@ def _timeout_row(query: Query) -> dict[str, str]:
             'answer': 'Не удалось обработать запрос в пределах общего бюджета времени. Повторите запрос позже.'}
 
 
+def _technical_row(query: Query) -> dict[str, str]:
+    return {'id': query.request_id,
+            'answer': 'Не удалось завершить обработку запроса из-за технического сбоя. Повторите запрос позже.'}
+
+
+def _pending_row(query: Query) -> dict[str, str]:
+    return {'id': query.request_id,
+            'answer': 'Технический результат: обработка запроса ещё не завершена.'}
+
+
 def _batch_worker(queries, data_dir, deadline, connection):
     """Child owns the HTTP client; the supervisor can terminate stalled I/O."""
     import time
@@ -116,7 +130,7 @@ def _batch_worker(queries, data_dir, deadline, connection):
                         raise ValueError()
                     row = result.to_submission_row()
                 except Exception:
-                    row = _timeout_row(query)
+                    row = _timeout_row(query) if time.monotonic() >= deadline else _technical_row(query)
                 connection.send(('row', index, row))
         connection.send(('done',))
     except Exception:
@@ -126,7 +140,7 @@ def _batch_worker(queries, data_dir, deadline, connection):
 
 
 def run_batch(data_dir: Path | str, output: Path | str = 'submission.csv', *,
-              timeout_seconds: float = 1170) -> int:
+              timeout_seconds: float = DEFAULT_BATCH_TIMEOUT_SECONDS) -> int:
     """Supervised wall-clock budget, with a full atomic CSV after each result.
 
     Default reserves 30 seconds of the platform's 1200 for finalization. The
@@ -137,19 +151,25 @@ def run_batch(data_dir: Path | str, output: Path | str = 'submission.csv', *,
     import time
 
     if (isinstance(timeout_seconds, bool) or not isinstance(timeout_seconds, (int, float))
-            or not math.isfinite(timeout_seconds) or not 0 < timeout_seconds <= 1170):
+            or not math.isfinite(timeout_seconds) or not 0 < timeout_seconds <= DEFAULT_BATCH_TIMEOUT_SECONDS):
         raise BatchError('Бюджет batch должен быть от 0 до 1170 секунд')
     deadline = time.monotonic() + timeout_seconds
     queries = read_queries(Path(data_dir) / 'questions.csv')
-    rows = [_timeout_row(query) for query in queries]
+    rows = [_pending_row(query) for query in queries]
     write_submission(queries, rows, output)
     if not queries:
         return 0
+    if time.monotonic() >= deadline:
+        write_submission(queries, [_timeout_row(query) for query in queries], output)
+        return len(rows)
     context = multiprocessing.get_context('spawn')
     receiver, sender = context.Pipe(duplex=False)
     worker = context.Process(target=_batch_worker,
                              args=(queries, data_dir, deadline, sender), daemon=True)
     started = False
+    completed = set()
+    done = False
+    failed = False
     try:
         worker.start()
         started = True
@@ -164,13 +184,17 @@ def run_batch(data_dir: Path | str, output: Path | str = 'submission.csv', *,
             except EOFError:
                 break
             if message[0] == 'error':
-                raise BatchError('Не удалось подготовить корпус или клиент batch')
+                failed = True
+                break
             if message[0] == 'done':
+                done = True
                 break
             _, index, row = message
             rows[index] = row
             write_submission(queries, rows, output)
+            completed.add(index)
     finally:
+        expired = time.monotonic() >= deadline
         receiver.close()
         sender.close()
         if started:
@@ -182,5 +206,10 @@ def run_batch(data_dir: Path | str, output: Path | str = 'submission.csv', *,
                 worker.kill()
                 worker.join(timeout=1)
             worker.close()
+    for index, query in enumerate(queries):
+        if index not in completed:
+            rows[index] = _timeout_row(query) if expired and not failed else _technical_row(query)
     write_submission(queries, rows, output)
+    if failed or (not expired and (not done or len(completed) != len(queries))):
+        raise BatchError('Рабочий процесс batch завершился с техническим сбоем; полный CSV сохранён')
     return len(rows)
