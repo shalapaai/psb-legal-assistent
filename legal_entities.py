@@ -57,18 +57,31 @@ class DocumentIdentityIndex:
         self.identities = tuple(sorted(identities, key=lambda item: item.document_id))
 
     def resolve(self, text: str, allowed_ids: tuple[str, ...] = ()) -> IdentityMatch:
-        identities = tuple(i for i in self.identities if not allowed_ids or i.document_id in allowed_ids)
+        identities = self.identities
         numbers = document_numbers(text)
         words = _words(text)
+        counterparties = {i.party_names[0] for i in identities if i.party_names}
         exact_names = {name for identity in identities for name in identity.party_names
+                       if name in counterparties
                        if _contains(words, _words(name))}
         exact = tuple(i for i in identities if set(i.party_names) & exact_names)
         numbered = tuple(i for i in identities if i.numbers & numbers)
         partial = tuple(i for i in identities if any(
-            len(_words(name)) > 1 and _words(name)[0] in words for name in i.party_names))
+            name in counterparties and len(_words(name)) > 1 and _words(name)[0] in words for name in i.party_names))
+        if numbered and exact and not {i.document_id for i in numbered} & {i.document_id for i in exact}:
+            return IdentityMatch('conflict', candidates=tuple(dict.fromkeys(numbered + exact)))
+        if allowed_ids:
+            allowed_numbers = set().union(*(document_numbers(d.title + ' ' + d.source_name)
+                for d in self._documents if d.document_id in allowed_ids))
+            eligible = {i.document_id for i in identities
+                        if i.document_id in allowed_ids or i.numbers & allowed_numbers}
+            recognized = numbered or exact or partial
+            if recognized and not any(i.document_id in eligible for i in recognized):
+                return IdentityMatch('conflict', candidates=recognized)
+            numbered = tuple(i for i in numbered if i.document_id in eligible)
+            exact = tuple(i for i in exact if i.document_id in eligible)
+            partial = tuple(i for i in partial if i.document_id in eligible)
         if numbered:
-            if exact and not {i.document_id for i in numbered} & {i.document_id for i in exact}:
-                return IdentityMatch('conflict', candidates=tuple(dict.fromkeys(numbered + exact)))
             chosen = numbered
         elif numbers and re.search(r'договор', text, re.I) and not numbered:
             return IdentityMatch('unknown_number')
@@ -87,6 +100,8 @@ class DocumentIdentityIndex:
         selected.update(d.document_id for d in self._documents
                         if document_numbers(d.title + ' ' + d.source_name) & family_numbers
                         and (not allowed_ids or d.document_id in allowed_ids))
+        if allowed_ids:
+            selected.intersection_update(allowed_ids)
         return IdentityMatch('exact', tuple(sorted(selected)), chosen)
 
     def resolve_query(self, query: Query) -> IdentityMatch:

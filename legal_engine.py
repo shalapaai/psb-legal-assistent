@@ -55,6 +55,8 @@ class RetrievalEngine:
         self._discovery = SearchIndex(documents, short)
 
     def answer(self, query: Query, *, deadline: float | None = None) -> Answer:
+        if any(did not in self._documents for did in query.document_ids):
+            raise ValueError('Неизвестный document_id')
         identity = self._entities.resolve_query(query)
         if identity.status in {'ambiguous', 'conflict', 'unknown_number'}:
             options = '; '.join(i.title + (': ' + ', '.join(i.party_names) if i.party_names else '')
@@ -68,8 +70,6 @@ class RetrievalEngine:
             return replace(result, answer_text=render_answer(result, {}, {}))
         effective = replace(query, document_ids=identity.document_ids) if identity.status == 'exact' else query
         search_text = '\n'.join([m.content for m in query.history] + [query.question])
-        if any(did not in self._documents for did in query.document_ids):
-            raise ValueError('Неизвестный document_id')
         limit = self._passage_count if effective.document_ids else self._top_k
         hits = self._index.search(search_text, top_k=limit)
         if effective.document_ids:
