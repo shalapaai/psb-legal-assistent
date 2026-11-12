@@ -14,7 +14,7 @@
     "win_rate_weight": 0.3,
     "reference": "https://docs.google.com/document/d/1GjOSBr6xtiweDrMI5Kvcnug4wcbHCzg7n5TJ4UBnuxg/edit"
   },
-  "next_submission_checkpoint": "review_after_d2_c3",
+  "next_submission_checkpoint": "user_review_after_dependencies",
   "hypothesis": "Расширение контекста связанными документами должно уменьшить пропуски допсоглашений, комплаенс-письма и условий исходного пункта. Влияние на платформенный балл пока не измерено.",
   "future_work_priority": "Повышать качество обоснованных ответов и платформенный балл, сохраняя воспроизводимость сравнения ZIP и результатов.",
   "local_live_model_access": "not_confirmed",
@@ -26,17 +26,19 @@
     "D2-C2",
     "D2-C3"
   ],
-  "release_policy": "После D2-C3 пользователь просматривает результат и решает о следующем сабмите. ZIP собирается только по запросу пользователя.",
+  "release_policy": "По запросу пользователя сначала выполняются зависимости D3-B1: D2-E2, затем D2-E3. Новую отправку и сборку релизного ZIP пользователь назначает отдельно.",
   "locally_completed_tasks_since_last_submission": [
     "D2-C1",
     "D2-C2",
-    "D2-C3"
+    "D2-C3",
+    "D2-E2"
   ],
   "deferred_tasks": [
-    "D2-E2",
     "D2-E3"
   ],
   "locally_completed_fixes_since_last_submission": [
     "retrieval-routing"
-  ]
+  ],
+  "next_dependency_task": "D2-E3",
+  "adapter_integration_report": "integration-d2.json"
 }
