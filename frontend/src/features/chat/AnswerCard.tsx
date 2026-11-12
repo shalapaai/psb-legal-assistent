@@ -1,21 +1,31 @@
 import { useId, useState } from 'react'
 import type { Answer } from '../../shared/contracts'
-import { scenarios } from '../../mocks/catalog'
+import { followUp, statusLabels } from './follow-up'
 import { SourceCard } from '../sources/SourceCard'
 import type { SourceReference } from '../sources/resolveSource'
+import type { ContextState } from '../sources/useSourceContext'
 
-export function AnswerCard({ answer, retry, continueChat, openSource }: {
+const continueLabels: Partial<Record<Answer['status'], string>> = {
+  insufficient_evidence: 'Уточнить вопрос',
+  refused_illegal: 'Задать правомерный вопрос',
+  out_of_scope: 'Задать юридический вопрос',
+}
+
+export function AnswerCard({ answer, sourceContext, isCurrent, retry, continueChat, openSource }: {
   answer: Answer; retry: () => void; continueChat: () => void
+  sourceContext: ContextState
+  isCurrent: boolean
   openSource: (source: SourceReference, trigger: HTMLElement) => void
 }) {
   const [expanded, setExpanded] = useState<string | null>(null)
   const id = useId()
-  const meta = scenarios.find(item => item.answer.status === answer.status)!.ui
+  const next = followUp(answer)
+  const continueLabel = continueLabels[answer.status]
   const gap = answer.status === 'clarification' ? 'Нужно уточнить' : 'Что пока не установлено'
 
   return <article className={`answer-card answer-${answer.status}`} aria-label="Ответ ассистента">
     <div className="answer-heading"><span className="assistant-avatar" aria-hidden="true">П</span>
-      <span>Юридический ассистент</span><span className="answer-state">{meta.status_label}</span></div>
+      <span>Юридический ассистент</span><span className="answer-state">{statusLabels[answer.status]}</span></div>
     {answer.status === 'technical_error' && <h2>Не удалось получить ответ</h2>}
     {answer.reason && <p>{answer.reason}</p>}
     {answer.status === 'insufficient_evidence' && <p>В переданных документах не хватает оснований для полного ответа.</p>}
@@ -34,14 +44,19 @@ export function AnswerCard({ answer, retry, continueChat, openSource }: {
     {answer.clarification_question && <p className="clarification-question">{answer.clarification_question}</p>}
     {answer.sources.length > 0 && <section className="sources" aria-label="Основания ответа">
       <h3>Основания <span>{answer.sources.length}</span></h3>
-      {answer.sources.map((source, index) => <SourceCard key={source.passage_id}
+      {answer.sources.map((source, index) => <SourceCard key={source.passage_id} state={sourceContext}
         source={source} number={index + 1} id={`${id}-${source.passage_id}`}
         expanded={expanded === source.passage_id}
         toggle={() => setExpanded(expanded === source.passage_id ? null : source.passage_id)}
         open={openSource} />)}
     </section>}
-    {answer.status === 'technical_error'
-      ? <button className="action-button" onClick={retry}>Повторить вопрос <span aria-hidden="true">↻</span></button>
-      : !['answered'].includes(answer.status) && <button className="text-action" onClick={continueChat}>{meta.next_action.label} <span aria-hidden="true">→</span></button>}
+    {isCurrent && answer.status === 'technical_error' &&
+      <button className="action-button" onClick={retry}>Повторить вопрос <span aria-hidden="true">↻</span></button>}
+    {isCurrent && next && <section className="follow-up" aria-labelledby={`${id}-next`}>
+      <h3 id={`${id}-next`}>{next.title}</h3>
+      <p>{next.hint}</p>
+      <button className="text-action" onClick={continueChat}>{next.label} <span aria-hidden="true">→</span></button>
+    </section>}
+    {isCurrent && continueLabel && <button className="text-action" onClick={continueChat}>{continueLabel} <span aria-hidden="true">→</span></button>}
   </article>
 }

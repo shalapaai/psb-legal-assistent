@@ -1,7 +1,7 @@
 import type { Document, Passage } from '../contracts'
 import { invalid, optionalText, record, text } from './validation'
 
-function isoDate(value: unknown): string | null {
+export function isoDate(value: unknown): string | null {
   if (value === null) return null
   const iso = text(value)
   if (!/^\d{4}-\d{2}-\d{2}$/.test(iso) || iso.startsWith('0000-')) return invalid()

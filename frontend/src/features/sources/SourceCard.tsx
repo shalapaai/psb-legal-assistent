@@ -1,8 +1,11 @@
 import { sourceCatalog } from '../../shared/api/sources'
 import { resolveSource, type SourceReference } from './resolveSource'
+import { SourceApplicability } from './SourceApplicability'
+import type { ContextState } from './useSourceContext'
 
-export function SourceCard({ source, number, id, expanded, toggle, open }: {
+export function SourceCard({ source, state, number, id, expanded, toggle, open }: {
   source: SourceReference
+  state: ContextState
   number: number
   id: string
   expanded: boolean
@@ -18,6 +21,7 @@ export function SourceCard({ source, number, id, expanded, toggle, open }: {
         {result.status === 'ready' && <small>{result.passage.locator ?? 'Фрагмент документа'} · {result.document.version_label ? result.document.version_label : 'Редакция не обозначена'}</small>}
       </span><span className="source-chevron" aria-hidden="true">{expanded ? '−' : '+'}</span>
     </button>
+    {result.status === 'ready' && <SourceApplicability document={result.document} state={state} compact />}
     {expanded && (result.status === 'ready'
       ? <blockquote id={`${id}-quote`}>{source.quote}</blockquote>
       : <p id={`${id}-quote`} className="source-unavailable">{result.message}</p>)}

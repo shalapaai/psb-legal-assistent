@@ -5,18 +5,24 @@ import { apiMode } from '../shared/api/config'
 import { sourceCatalog } from '../shared/api/sources'
 import { useChat } from '../features/chat/useChat'
 import { AnswerCard } from '../features/chat/AnswerCard'
+import { followUp } from '../features/chat/follow-up'
 import { DocumentViewer } from '../features/document-viewer/DocumentViewer'
 import type { SourceReference } from '../features/sources/resolveSource'
+import { useSourceContexts } from '../features/sources/useSourceContext'
+import type { Answer, Query } from '../shared/contracts'
 
 export function App() {
   const [scenario, setScenario] = useState('lease_answered')
   const [draft, setDraft] = useState('')
-  const [source, setSource] = useState<{ reference: SourceReference; trigger: HTMLElement } | null>(null)
+  const [source, setSource] = useState<{ reference: SourceReference; trigger: HTMLElement; query: Query; answer: Answer } | null>(null)
   const chat = useChat(scenario)
+  const sourceContext = useSourceContexts(chat.turns)
   const input = useRef<HTMLTextAreaElement>(null)
   const end = useRef<HTMLDivElement>(null)
   const selected = scenarios.find(item => item.name === scenario)!
   const catalog = sourceCatalog()
+  const last = chat.turns.at(-1)
+  const next = last?.answer ? followUp(last.answer) : null
 
   useEffect(() => { end.current?.scrollIntoView({ block: 'end' }) }, [chat.turns])
 
@@ -30,8 +36,7 @@ export function App() {
 
   function submit() {
     if (!draft.trim() || chat.pending) return
-    chat.send(draft)
-    setDraft('')
+    if (chat.send(draft)) setDraft('')
     input.current?.focus()
   }
 
@@ -73,19 +78,21 @@ export function App() {
           <div className="welcome-footnote"><span aria-hidden="true">⌑</span> Основания остаются рядом с каждым ответом</div>
         </section>}
         <div className="conversation" aria-label="Текущий диалог" aria-live="polite" aria-relevant="additions text">
-          {chat.turns.map(turn => <section className="turn" key={turn.query.request_id}>
+          {chat.turns.map((turn, index) => <section className="turn" key={turn.query.request_id}>
             <div className="user-message"><span className="message-author">ВЫ</span><p>{turn.query.question}</p></div>
             {turn.state === 'loading' && <div className="loading-state" role="status"><span className="loading-dots" aria-hidden="true">•••</span><div>{fixtureMode ? 'Готовим демонстрационный ответ' : 'Готовим ответ по документам'}<small>Можно отменить ожидание</small></div><button onClick={chat.cancel}>Отменить</button></div>}
-            {turn.state === 'cancelled' && <div className="cancelled-state">Ожидание отменено. Вопрос сохранён.<button className="text-action" onClick={() => chat.retry(turn.query)}>Повторить вопрос</button></div>}
-            {turn.answer && <AnswerCard answer={turn.answer} retry={() => chat.retry(turn.query)} continueChat={() => input.current?.focus()}
-              openSource={(reference, trigger) => setSource({ reference, trigger })} />}
+            {turn.state === 'cancelled' && <div className="cancelled-state">Ожидание отменено. Вопрос сохранён.{index === chat.turns.length - 1 && <button className="text-action" onClick={() => chat.retry(turn.query.request_id)}>Повторить вопрос</button>}</div>}
+            {turn.answer && <AnswerCard answer={turn.answer} isCurrent={index === chat.turns.length - 1}
+              sourceContext={sourceContext(turn.query, turn.answer)}
+              retry={() => chat.retry(turn.query.request_id)} continueChat={() => input.current?.focus()}
+              openSource={(reference, trigger) => setSource({ reference, trigger, query: turn.query, answer: turn.answer! })} />}
           </section>)}
         </div>
         <div ref={end} />
       </main>
       <footer className="composer-area"><form className="composer" onSubmit={event => { event.preventDefault(); submit() }}>
         <label className="sr-only" htmlFor="question">Ваш юридический вопрос</label>
-        <textarea ref={input} id="question" rows={2} maxLength={12000} placeholder="Задайте юридический вопрос…" value={draft}
+        <textarea ref={input} id="question" rows={2} maxLength={12000} placeholder={next?.placeholder ?? 'Задайте юридический вопрос…'} value={draft}
           onChange={event => setDraft(event.target.value)} onKeyDown={event => {
             if (event.key === 'Enter' && !event.shiftKey && !event.nativeEvent.isComposing && event.keyCode !== 229) {
               event.preventDefault(); submit()
@@ -96,6 +103,6 @@ export function App() {
       </form><p className="composer-disclaimer">Проверяйте положения и применимость документов перед принятием решения.</p></footer>
     </div>
     {source && <DocumentViewer source={source.reference} documents={catalog.documents}
-      passages={catalog.passages} close={closeSource} />}
+      passages={catalog.passages} state={sourceContext(source.query, source.answer)} close={closeSource} />}
   </div>
 }

@@ -124,8 +124,10 @@ def run_gate(archive: Path, python: Path) -> dict:
             raise SubmissionError('Use a clean virtual environment outside the repository')
         if any(not Path(p).resolve().is_relative_to(prefix) for p in runtime.pop('site')):
             raise SubmissionError('Runtime inherits external site-packages')
+        # AnyIO requires this exception-group backport on Python < 3.11.
         allowed = {'pip', 'setuptools', 'wheel', 'httpx', 'httpcore', 'h11',
-                   'anyio', 'idna', 'certifi', 'sniffio', 'typing_extensions'}
+                   'anyio', 'idna', 'certifi', 'sniffio', 'typing_extensions',
+                   'exceptiongroup'}
         if {n.lower().replace('-', '_') for n in runtime['packages']} - allowed:
             raise SubmissionError('Runtime contains development/undeclared packages')
         names = check_submission(archive, python_executable=python)

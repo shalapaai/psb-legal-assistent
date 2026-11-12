@@ -92,6 +92,9 @@ h1 { margin: 7px 0 0; font-size: 18px; font-weight: 550; letter-spacing: -.35px;
 .gap h3 { margin: 0 0 7px; font-size: 12px; color: #8d7447; }
 .gap ul { padding-left: 17px; margin: 0; }
 .clarification-question { font-weight: 550; }
+.follow-up { margin-top: 20px; padding: 14px 18px; border: 1px solid #dfe5d7; border-radius: 6px; background: #f2f5ee; }
+.follow-up h3 { margin: 0 0 6px; font-size: 13px; font-weight: 600; }
+.follow-up p { margin: 0 0 5px; font-size: 12px; line-height: 1.7; color: #5c695c; }
 .sources { margin: 25px 0 15px; padding-top: 16px; border-top: 1px solid #e2e7de; }
 .sources h3 { display: flex; gap: 8px; font-size: 10px; color: #657554; font-weight: 550; margin: 0 0 12px; text-transform: uppercase; letter-spacing: 1px; }
 .sources h3 > span { border: 1px solid #dce3d5; padding: 0 5px; border-radius: 3px; }

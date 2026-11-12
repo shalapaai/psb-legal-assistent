@@ -20,6 +20,7 @@ function response(requestId: string) {
 }
 
 async function sources(page: Page, missing = false) {
+  await page.route('**/api/source-context', route => route.fulfill({ status: 503, body: '' }))
   await page.route('**/api/documents/*', route => route.fulfill({ status: missing ? 404 : 200, json: document }))
   await page.route('**/api/passages/*', route => {
     const id = decodeURIComponent(new URL(route.request().url()).pathname.split('/').pop()!)
