@@ -18,6 +18,8 @@ function inputs() {
   return { document, passages, answer }
 }
 async function wire(page: Page, fixture: ReturnType<typeof inputs>, documents: string[]) {
+  // These source-loading tests exercise the independent context-unavailable path.
+  await page.route('**/api/source-context', route => route.fulfill({ status: 503, body: '' }))
   await page.route('**/api/questions', route => route.fulfill({ json: {
     ...fixture.answer, request_id: route.request().postDataJSON().request_id,
   } }))

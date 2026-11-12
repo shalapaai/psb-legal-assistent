@@ -39,6 +39,7 @@ DATA_DIR внутри контейнера фиксирован как /app/data
 | Метод и путь | Результат |
 | --- | --- |
 | POST /api/questions | Query → Answer v0.2; 200 для содержательных исходов, 503 для technical_error |
+| POST /api/source-context | Query с непустым document_ids → временные пояснения общего legal_timeline, без вызова модели |
 | GET /api/documents | Список метаданных Document без text |
 | GET /api/documents/{document_id} | Полный Document, включая исходный text |
 | GET /api/documents/{document_id}/original | Тот же исходный текст в text/plain UTF-8 |
@@ -65,6 +66,12 @@ event_date — ISO YYYY-MM-DD либо null. Необязательные пол
 Сырые запросы, ключи и сообщения провайдера в ошибку не включаются.
 Перед выдачей проверяются request_id и основания по доверенному реестру.
 Существование цитаты не доказывает правовую корректность вывода.
+
+`/api/source-context` принимает тот же Query и возвращает `request_id`,
+`periods`, `date_uncertainties`, `document_states`, `preferred_company_editions`.
+Передайте ID документов из оснований ответа; пустой список отклоняется с 422.
+Запрос доступен без настроенной модели и не меняет общий Answer v0.2.
+[Формат и поведение интерфейса D3-D2](../../docs/source-applicability.md).
 
 ID разрешаются только через загруженный реестр. API не принимает путь к файлу,
 не скачивает документы по URL и не даёт читать произвольные файлы. Отдельной

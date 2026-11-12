@@ -8,12 +8,15 @@ import { AnswerCard } from '../features/chat/AnswerCard'
 import { followUp } from '../features/chat/follow-up'
 import { DocumentViewer } from '../features/document-viewer/DocumentViewer'
 import type { SourceReference } from '../features/sources/resolveSource'
+import { useSourceContexts } from '../features/sources/useSourceContext'
+import type { Answer, Query } from '../shared/contracts'
 
 export function App() {
   const [scenario, setScenario] = useState('lease_answered')
   const [draft, setDraft] = useState('')
-  const [source, setSource] = useState<{ reference: SourceReference; trigger: HTMLElement } | null>(null)
+  const [source, setSource] = useState<{ reference: SourceReference; trigger: HTMLElement; query: Query; answer: Answer } | null>(null)
   const chat = useChat(scenario)
+  const sourceContext = useSourceContexts(chat.turns)
   const input = useRef<HTMLTextAreaElement>(null)
   const end = useRef<HTMLDivElement>(null)
   const selected = scenarios.find(item => item.name === scenario)!
@@ -80,8 +83,9 @@ export function App() {
             {turn.state === 'loading' && <div className="loading-state" role="status"><span className="loading-dots" aria-hidden="true">•••</span><div>{fixtureMode ? 'Готовим демонстрационный ответ' : 'Готовим ответ по документам'}<small>Можно отменить ожидание</small></div><button onClick={chat.cancel}>Отменить</button></div>}
             {turn.state === 'cancelled' && <div className="cancelled-state">Ожидание отменено. Вопрос сохранён.{index === chat.turns.length - 1 && <button className="text-action" onClick={() => chat.retry(turn.query.request_id)}>Повторить вопрос</button>}</div>}
             {turn.answer && <AnswerCard answer={turn.answer} isCurrent={index === chat.turns.length - 1}
+              sourceContext={sourceContext(turn.query, turn.answer)}
               retry={() => chat.retry(turn.query.request_id)} continueChat={() => input.current?.focus()}
-              openSource={(reference, trigger) => setSource({ reference, trigger })} />}
+              openSource={(reference, trigger) => setSource({ reference, trigger, query: turn.query, answer: turn.answer! })} />}
           </section>)}
         </div>
         <div ref={end} />
@@ -99,6 +103,6 @@ export function App() {
       </form><p className="composer-disclaimer">Проверяйте положения и применимость документов перед принятием решения.</p></footer>
     </div>
     {source && <DocumentViewer source={source.reference} documents={catalog.documents}
-      passages={catalog.passages} close={closeSource} />}
+      passages={catalog.passages} state={sourceContext(source.query, source.answer)} close={closeSource} />}
   </div>
 }

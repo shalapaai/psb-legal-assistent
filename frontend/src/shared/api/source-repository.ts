@@ -37,8 +37,8 @@ export class SourceRepository {
       }
       for (const document of documents) {
         const old = this.documents.get(document.document_id)
-        if (old && (old.text !== document.text || old.source_name !== document.source_name)) {
-          throw new Error('Содержимое документа с тем же ID изменилось.')
+        if (old && JSON.stringify(old) !== JSON.stringify(document)) {
+          throw new Error('Текст или метаданные документа с тем же ID изменились.')
         }
       }
       for (const passage of passages) {

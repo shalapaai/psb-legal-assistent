@@ -21,7 +21,12 @@ test('rent answer has two exact sources and unknown revision', async ({ page }, 
   await expect(page.getByRole('dialog')).toBeVisible()
   await page.getByRole('button', { name: 'Закрыть документ' }).click()
   await expect(page.locator('blockquote')).toContainText('не позднее 5-го числа текущего месяца')
-  await expect(page.getByText('Редакция не обозначена', { exact: false })).toHaveCount(2)
+  const editions = page.locator('.source-title small')
+  await expect(editions).toHaveCount(2)
+  for (const edition of await editions.all()) {
+    await expect(edition).toBeVisible()
+    await expect(edition).toContainText('Редакция не обозначена')
+  }
   await page.getByRole('button', { expanded: true }).click()
   await expect(page.locator('blockquote')).toHaveCount(0)
   await expect(page.locator('.user-message')).toHaveCount(1)

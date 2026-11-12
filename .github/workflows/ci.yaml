@@ -83,6 +83,7 @@ jobs:
           name: web-demo-synthetic-${{ github.sha }}
           path: |
             artifacts/frontend/d2-d3-*.png
+            artifacts/frontend/d3-d2-*.png
             frontend/test-results/
             frontend/test-results-stack/
           if-no-files-found: warn

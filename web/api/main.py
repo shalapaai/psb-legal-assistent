@@ -26,6 +26,7 @@ from legal_contracts import (
 from legal_engine import Engine, RetrievalEngine
 from legal_loader import load_corpus
 from legal_render import render_answer
+from legal_timeline import temporal_context
 from legal_validate import validate_answer
 
 MAX_REQUEST_BYTES = 128_000
@@ -167,12 +168,7 @@ def create_app(service: ApiService | None = None, *, data_dir: Path | None = Non
             raise HTTPException(404)
         return selected.to_dict()
 
-    @app.post('/api/questions', openapi_extra={'requestBody': {'required': True, 'content': {
-        'application/json': {'schema': {'type': 'object'}, 'example': {
-            'request_id': 'web-001', 'question': 'Какая арендная плата по А-08/2024?',
-            'history': [], 'event_date': None, 'document_ids': [],
-        }}}}})
-    async def question(request: Request):
+    async def read_query(request: Request):
         if request.headers.get('content-type', '').split(';', 1)[0].strip().lower() != 'application/json':
             return JSONResponse({'detail': 'Нужен application/json.'}, status_code=415)
         raw = bytearray()
@@ -187,6 +183,30 @@ def create_app(service: ApiService | None = None, *, data_dir: Path | None = Non
         current = app.state.service
         if any(did not in current.documents for did in query.document_ids):
             return JSONResponse({'detail': 'Неизвестный document_id.'}, status_code=422)
+        return query
+
+    @app.post('/api/source-context')
+    async def source_context(request: Request):
+        """Read selected metadata for this Query; no generation or session memory."""
+        query = await read_query(request)
+        if isinstance(query, JSONResponse):
+            return query
+        if not query.document_ids:
+            return JSONResponse({'detail': 'Укажите документы оснований.'}, status_code=422)
+        documents = tuple(app.state.service.documents[did] for did in query.document_ids)
+        context = await run_in_threadpool(temporal_context, query, documents)
+        return JSONResponse({'request_id': query.request_id, **context})
+
+    @app.post('/api/questions', openapi_extra={'requestBody': {'required': True, 'content': {
+        'application/json': {'schema': {'type': 'object'}, 'example': {
+            'request_id': 'web-001', 'question': 'Какая арендная плата по А-08/2024?',
+            'history': [], 'event_date': None, 'document_ids': [],
+        }}}}})
+    async def question(request: Request):
+        query = await read_query(request)
+        if isinstance(query, JSONResponse):
+            return query
+        current = app.state.service
         result = await run_in_threadpool(current.answer, query)
         code = 503 if result.status is AnswerStatus.TECHNICAL_ERROR else 200
         return JSONResponse(result.to_dict(), status_code=code)

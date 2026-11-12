@@ -24,6 +24,7 @@ function partial(query: Query, question: string | null): Answer {
 }
 
 async function sources(page: Page) {
+  await page.route('**/api/source-context', route => route.fulfill({ status: 503, body: '' }))
   await page.route('**/api/documents/*', route => {
     const id = decodeURIComponent(new URL(route.request().url()).pathname.split('/').pop()!)
     return route.fulfill({ json: fixtures.documents.find((d: { document_id: string }) => d.document_id === id) })
