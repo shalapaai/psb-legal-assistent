@@ -10,6 +10,7 @@ import { DocumentViewer } from '../features/document-viewer/DocumentViewer'
 import type { SourceReference } from '../features/sources/resolveSource'
 import { useSourceContexts } from '../features/sources/useSourceContext'
 import type { Answer, Query } from '../shared/contracts'
+import { useViewport } from './useViewport'
 
 export function App() {
   const [scenario, setScenario] = useState('lease_answered')
@@ -18,13 +19,18 @@ export function App() {
   const chat = useChat(scenario)
   const sourceContext = useSourceContexts(chat.turns)
   const input = useRef<HTMLTextAreaElement>(null)
-  const end = useRef<HTMLDivElement>(null)
+  const transcript = useRef<HTMLElement>(null)
+  const shell = useViewport()
   const selected = scenarios.find(item => item.name === scenario)!
   const catalog = sourceCatalog()
   const last = chat.turns.at(-1)
   const next = last?.answer ? followUp(last.answer) : null
 
-  useEffect(() => { end.current?.scrollIntoView({ block: 'end' }) }, [chat.turns])
+  // Adapted from Alfa's AskPanel: scroll the transcript, keeping the composer fixed.
+  useEffect(() => {
+    const list = transcript.current
+    if (list) list.scrollTo({ top: list.scrollHeight, behavior: 'auto' })
+  }, [chat.turns])
 
   function choose(name: string) {
     chat.reset()
@@ -46,11 +52,19 @@ export function App() {
     setSource(null)
     requestAnimationFrame(() => {
       window.scrollTo(0, top)
-      if (trigger?.isConnected) trigger.focus({ preventScroll: true })
+      if (trigger?.isConnected) {
+        const list = transcript.current, bounds = trigger.getBoundingClientRect()
+        if (list) {
+          const area = list.getBoundingClientRect()
+          if (bounds.top < area.top + 8) list.scrollTop += bounds.top - area.top - 8
+          else if (bounds.bottom > area.bottom - 8) list.scrollTop += bounds.bottom - area.bottom + 8
+        }
+        trigger.focus({ preventScroll: true })
+      }
     })
   }
 
-  return <div className={`app-shell ${source ? 'with-document' : ''}`}>
+  return <div ref={shell} className={`app-shell ${source ? 'with-document' : ''}`}>
     <aside className="sidebar" aria-label="Рабочая область">
       <a className="brand" href="./" aria-label="ПСБ — главная"><span className="brand-symbol" aria-hidden="true">П</span><span>ПСБ<span className="brand-divider">/</span><small>Право</small></span></a>
       <button className="new-chat" onClick={() => { chat.reset(); setSource(null); setDraft(''); input.current?.focus() }}><span aria-hidden="true">＋</span> Новый диалог</button>
@@ -66,7 +80,7 @@ export function App() {
         <span className={`mode-badge ${apiMode === 'unconfigured' ? 'mode-disabled' : ''}`}><span aria-hidden="true" />{fixtureMode ? 'Демонстрация' : apiMode === 'live' ? 'По документам базы' : 'Сервис не подключён'}</span></header>
       <div className="mode-notice" role="note"><span aria-hidden="true">ⓘ</span>
         {fixtureMode ? 'Ответы подготовлены заранее. Выберите пример: текст вопроса не меняет демонстрационный ответ.' : apiMode === 'live' ? 'Ответы формируются по предоставленной базе знаний. Проверяйте основания и применимость документов.' : 'Сервис ответов ещё не подключён. Демонстрационные ответы отключены.'}</div>
-      <main id="main-content" className={`chat-content ${chat.turns.length ? 'has-conversation' : ''}`}>
+      <main ref={transcript} id="main-content" tabIndex={0} aria-label="Диалог" className={`chat-content ${chat.turns.length ? 'has-conversation' : ''}`}>
         {!chat.turns.length && <section className="welcome" aria-labelledby="welcome-title">
           <div className="welcome-emblem" aria-hidden="true"><svg width="31" height="34" viewBox="0 0 31 34" fill="none"><path d="M15.5 2v27M5 8h21M7 8l-5 11h10L7 8Zm17 0-5 11h10L24 8ZM9 32h13" stroke="currentColor" strokeWidth="1.6" strokeLinecap="round" strokeLinejoin="round" /></svg></div>
           <span className="eyebrow">ПОЛОЖЕНИЯ. ОСНОВАНИЯ. ВЫВОДЫ.</span>
@@ -88,7 +102,6 @@ export function App() {
               openSource={(reference, trigger) => setSource({ reference, trigger, query: turn.query, answer: turn.answer! })} />}
           </section>)}
         </div>
-        <div ref={end} />
       </main>
       <footer className="composer-area"><form className="composer" onSubmit={event => { event.preventDefault(); submit() }}>
         <label className="sr-only" htmlFor="question">Ваш юридический вопрос</label>

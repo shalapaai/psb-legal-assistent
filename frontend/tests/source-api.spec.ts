@@ -59,6 +59,7 @@ test('HTTP metadata, full original and sources load once per document', async ({
   const source = fixture.answer.sources[1]
   await expect(panel.locator('mark')).toHaveText(source.quote)
   await expect(panel.locator('.document-metadata')).toContainText('01.03.2025 (не включая дату)')
+  if (await panel.locator('.document-details').getAttribute('open') === null) await panel.locator('.document-details > summary').click()
   await panel.getByText('Условия применения из документа').click()
   await expect(panel.locator('.document-applicability')).toContainText(fixture.document.applicability)
   await page.keyboard.press('Escape')

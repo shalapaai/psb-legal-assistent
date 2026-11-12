@@ -31,7 +31,7 @@ function periodLabel(period: EventPeriod): string {
   return `${roles[period.role]}: ${relation}${first}${first === last ? '' : ' — ' + last}${period.source === 'history.user' ? ' (из истории диалога)' : ''}`
 }
 
-function summary(document: Document, state: ContextState) {
+export function sourceApplicabilitySummary(document: Document, state: ContextState) {
   if (document.kind === 'law') return {
     title: 'Текст закона из базы',
     hint: 'Дата выгрузки фиксирует получение текста, а не начало действия закона. Действие нормы на дату события и редакционные изменения проверяются по тексту.',
@@ -102,7 +102,7 @@ function PeriodDetails({ document, state }: { document: Document; state: Context
 export function SourceApplicability({ document, state, compact = false }: {
   document: Document; state: ContextState; compact?: boolean
 }) {
-  const note = summary(document, state)
+  const note = sourceApplicabilitySummary(document, state)
   return <div className={`source-applicability ${note.warning ? 'source-applicability-warning' : ''}`} role="note" aria-label="Дата и применимость источника">
     <h3>{note.title}</h3><p>{note.hint}</p>
     {compact ? <details><summary>Даты и условия применения</summary>

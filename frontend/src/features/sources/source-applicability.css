@@ -13,7 +13,7 @@
 .source-periods span, .source-periods small { display: block; }
 .source-periods small { font-size: 11px; }
 .source-condition { margin-top: 10px; }
-.document-context { max-height: 45dvh; flex-shrink: 0; overflow-y: auto; overscroll-behavior: contain; }
+.document-context { max-height: min(calc(var(--viewport-height, 100dvh) * .32), max(64px, calc(var(--viewport-height, 100dvh) - 320px))); overflow-y: auto; overscroll-behavior: contain; scroll-padding-block: 8px; }
 .document-context > .source-applicability { margin: 12px 24px; }
 @media (max-width: 640px) {
   .source-applicability { margin-left: 12px; margin-right: 12px; padding: 10px 12px; font-size: 11px; }
