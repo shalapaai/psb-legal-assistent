@@ -32,6 +32,7 @@ legal_search.py
 legal_entities.py
 legal_timeline.py
 legal_retrieval.py
+legal_history.py
 requirements.txt
 ```
 

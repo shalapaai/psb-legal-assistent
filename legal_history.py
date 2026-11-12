@@ -29,7 +29,6 @@ def parse_question(request_id: str, text: str) -> Query:
     return Query(request_id, text)
 
 
-
 def retrieval_text(query: Query) -> str:
     """Use user turns from this request only, keeping the final question last."""
     return '\n'.join([m.content for m in query.history if m.role is MessageRole.USER]

@@ -1,0 +1,28 @@
+{
+  "reported_on": "2026-11-12",
+  "source": "user_report",
+  "platform_submission_id": null,
+  "task_label": "D2-B3",
+  "reported_display_previous": "12.433",
+  "reported_display_current": "12.513",
+  "display_delta": 0.08,
+  "relative_gain_percent": 0.64345,
+  "normalized_previous_score": 0.12433,
+  "normalized_current_score": 0.12513,
+  "normalized_delta": 0.0008,
+  "normalization_note": "Displayed results interpreted as 100 × Score; earlier 0.1243 was rounded. Raw reported strings are preserved.",
+  "candidate_commit": "d97c03ce0ca1b4cfe2155e6800d2630583126d63",
+  "uploaded_artifact_sha256": null,
+  "uploaded_commit_confirmed": false,
+  "match_rate": null,
+  "win_rate": null,
+  "conclusion": "Небольшой наблюдаемый прирост. Без разбивки судьи и подтверждения загруженных байтов причинный вклад D2-B3 не установлен.",
+  "next_submission_after_tasks": [
+    "D2-C1",
+    "D2-C2",
+    "D2-C3",
+    "D2-E2",
+    "D2-E3"
+  ],
+  "automatic_submission": false
+}
