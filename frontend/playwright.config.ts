@@ -8,6 +8,7 @@ export default defineConfig({
   reporter: 'list',
   use: { trace: 'retain-on-failure' },
   projects: [
+    { name: 'contracts', testMatch: 'api-contract.spec.ts' },
     { name: 'desktop', testMatch: ['chat.spec.ts', 'document-viewer.spec.ts'], use: { ...devices['Desktop Chrome'], viewport: { width: 1440, height: 1000 }, baseURL: 'http://127.0.0.1:5187' } },
     { name: 'mobile', testMatch: ['chat.spec.ts', 'document-viewer.spec.ts'], use: { ...devices['Desktop Chrome'], viewport: { width: 390, height: 844 }, isMobile: true, hasTouch: true, baseURL: 'http://127.0.0.1:5187' } },
     { name: 'live', testMatch: 'live.spec.ts', use: { ...devices['Desktop Chrome'], baseURL: 'http://127.0.0.1:5189' } },
