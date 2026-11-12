@@ -6,6 +6,7 @@ from collections.abc import Sequence
 
 from legal_contracts import Document, DocumentKind, MessageRole, Query
 from legal_search import document_numbers
+from legal_history import refers_to_previous
 
 _PARTY = re.compile(r'\b(?:ООО|ПАО|АО|ОАО|ЗАО)\s*[«"“]([^»"”]+)[»"”]', re.I)
 _DASHES = str.maketrans({c: '-' for c in '‐‑‒–—−'})
@@ -106,11 +107,11 @@ class DocumentIdentityIndex:
 
     def resolve_query(self, query: Query) -> IdentityMatch:
         result = self.resolve(query.question, query.document_ids)
-        if result.status != 'unmatched':
+        if result.status != 'unmatched' or not refers_to_previous(query.question):
             return result
         for message in reversed(query.history):
             if message.role is MessageRole.USER:
                 result = self.resolve(message.content, query.document_ids)
-                if result.status != 'unmatched':
+                if result.status != 'unmatched' or not refers_to_previous(message.content):
                     return result
         return result

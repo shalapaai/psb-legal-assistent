@@ -10,11 +10,7 @@ import sys
 ROOT = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(ROOT))
 
-from legal_batch import _query
-from legal_chunks import chunk_documents
-from legal_contracts import Message, MessageRole, Query
-from legal_engine import RetrievalEngine
-from legal_loader import load_corpus
+
 
 
 class Capture:
@@ -36,6 +32,12 @@ def covered(evidence, context):
 
 
 def evaluate():
+    from legal_batch import _query
+    from legal_chunks import chunk_documents
+    from legal_contracts import Message, MessageRole, Query
+    from legal_engine import RetrievalEngine
+    from legal_loader import load_corpus
+
     corpus = load_corpus(ROOT / 'docs/materials')
     documents = {d.document_id: d for d in corpus.documents}
     capture = Capture()
