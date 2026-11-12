@@ -1,6 +1,7 @@
 import { expect, test, type Page } from '@playwright/test'
 import { mkdir } from 'node:fs/promises'
 import type { Answer, Query } from '../src/shared/contracts'
+import { settleScroll } from './helpers/scroll'
 
 async function ask(page: Page, question: string): Promise<Answer> {
   const response = page.waitForResponse(r => r.url().endsWith('/api/questions') && r.request().method() === 'POST')
@@ -152,10 +153,13 @@ test('real corpus: a long tax article stays exact and scrolls by keyboard indepe
   await scroll.focus()
   await scroll.press('End')
   await expect.poll(() => scroll.evaluate(e => e.scrollTop + e.clientHeight >= e.scrollHeight - 2)).toBe(true)
+  await settleScroll(scroll)
   expect(await page.getByRole('main').evaluate(e => e.scrollTop)).toBe(chatTop)
   await scroll.press('Home')
   await expect.poll(() => scroll.evaluate(e => e.querySelector('pre')!.getBoundingClientRect().top >= e.getBoundingClientRect().top - 1)).toBe(true)
-  await scroll.press('PageDown')
+  await settleScroll(scroll)
+  await expect(scroll).toBeFocused()
+  await page.keyboard.press('PageDown')
   await expect.poll(() => scroll.evaluate(e => e.scrollTop)).toBeGreaterThan(30)
   expect(await panel.locator('pre').textContent()).toBe(document.text)
   await page.evaluate(() => {

@@ -1,5 +1,6 @@
 import { expect, test, type Locator, type Page } from '@playwright/test'
 import { mkdirSync, readFileSync } from 'node:fs'
+import { settleScroll } from './helpers/scroll'
 
 // Synthetic long content exercises layout only; real corpus coverage is in test:stack.
 const original = JSON.parse(readFileSync(new URL('../src/mocks/scenarios.json', import.meta.url), 'utf8'))
@@ -142,12 +143,16 @@ test('the entire long original can be read by keyboard without moving the chat o
   await scroll.focus()
   await scroll.press('End')
   await expect.poll(() => scroll.evaluate(e => e.scrollTop + e.clientHeight >= e.scrollHeight - 2)).toBe(true)
+  await settleScroll(scroll)
   await scroll.hover()
   await page.mouse.wheel(0, 1000)
+  await settleScroll(scroll)
   expect(await main.evaluate(e => e.scrollTop)).toBe(chatTop)
   await scroll.press('Home')
   await expect.poll(() => scroll.evaluate(e => e.querySelector('pre')!.getBoundingClientRect().top >= e.getBoundingClientRect().top - 1)).toBe(true)
-  await scroll.press('PageDown')
+  await settleScroll(scroll)
+  await expect(scroll).toBeFocused()
+  await page.keyboard.press('PageDown')
   await expect.poll(() => scroll.evaluate(e => e.scrollTop)).toBeGreaterThan(0)
   expect(await main.evaluate(e => e.scrollTop)).toBe(chatTop)
   expect(await page.getByRole('dialog').locator('pre').textContent()).toBe(document.text)
@@ -162,6 +167,7 @@ test('changing screen size preserves keyboard focus and reading position rather 
   await scroll.focus()
   await scroll.press('End')
   await expect.poll(() => scroll.evaluate(e => e.scrollTop + e.clientHeight >= e.scrollHeight - 2)).toBe(true)
+  await settleScroll(scroll)
   await page.setViewportSize({ width: 390, height: 844 })
   await expect(panel).toHaveAttribute('aria-modal', 'true')
   await expect(scroll).toBeFocused()
