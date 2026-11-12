@@ -30,6 +30,7 @@ legal_loader.py
 legal_chunks.py
 legal_search.py
 legal_entities.py
+legal_timeline.py
 requirements.txt
 ```
 

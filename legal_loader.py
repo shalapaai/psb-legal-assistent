@@ -12,6 +12,7 @@ import zipfile
 import zlib
 
 from legal_contracts import Contract, Document, DocumentKind
+from legal_timeline import TemporalRelation, build_timeline
 
 ARCHIVE_NAMES = ("knowledge-base.zip", "kb.zip", "knowledge_base.zip")
 MAX_BYTES = 128_000_000
@@ -36,6 +37,7 @@ class InventoryEntry(Contract):
 class Corpus:
     documents: tuple[Document, ...]
     inventory: tuple[InventoryEntry, ...]
+    relations: tuple[TemporalRelation, ...] = ()
 
 
 def _kind(name: str) -> DocumentKind:
@@ -120,7 +122,8 @@ def load_corpus(data_dir: Path | str | None = None) -> Corpus:
         raise CorpusError("Не удалось прочитать ZIP корпуса или декодировать TXT как UTF-8") from None
     if not documents:
         raise CorpusError("В ZIP нет TXT документов")
-    return Corpus(tuple(documents), tuple(inventory))
+    timeline = build_timeline(tuple(documents))
+    return Corpus(timeline.documents, tuple(inventory), timeline.relations)
 
 
 def main(argv: list[str] | None = None) -> int:
