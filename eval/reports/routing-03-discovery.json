@@ -1,0 +1,954 @@
+{
+  "scope": "Evidence coverage and routing only; not LLM judge quality",
+  "base_commit": "8af91df3809db472d0602d7e4921efa017883daf",
+  "dataset_sha256": {
+    "cases.jsonl": "f0e90bd9a6265d0c6b29275b3456ea6e816daaa1b2860d0ce6d7196d5ab89a8e",
+    "routing-cases.jsonl": "d4b501899a11916d65d95c67e430318e53cf88a755f36102286ffdc489dceec4"
+  },
+  "runtime_sha256": {
+    "legal_batch.py": "c3b44107a57f0b9e36084d52f1dbf94e0b6c9b35cbc4593df3bdfcf92cf90e87",
+    "legal_chunks.py": "9dd505306d2fb2069acad4ba02b90be984c775b981c3483aadce70c87410604d",
+    "legal_client.py": "1e47f07d7273d05bf711cf74c08c140ea1fc44697093cadf0f4f1d80e9fe48dd",
+    "legal_config.py": "9c81e5318c0c09c43c26dd2e97f5caf60cb92fe8bdc49e8c23c19674315b80df",
+    "legal_contracts.py": "cc629cc263b74f844601c2f938041b177a9dce2a179440fad92fd392e82752a0",
+    "legal_engine.py": "10fcde384a1266bd614fc73336977d8d26e4ab24f54e52c3e34c26ded5fd6309",
+    "legal_entities.py": "0e46e3484040febff83651a786491aaaa51687a7e2972cc6e58737fb36859780",
+    "legal_generation.py": "cbca6a251ae5b29579ee256eefc0bcaae6a45e94780082045ac12fcd9caebb21",
+    "legal_history.py": "232876102f6923b1bf049290d99ec64380e765cd2b9de86f6dad3cf621db0856",
+    "legal_loader.py": "c35c36890210af09f1594295145fafe6d52d82be18e13f22ca1ef1599e093698",
+    "legal_policy.py": "8337a108188c424f8484524e18a98b0f1d09cfa094a4fd8dfb73b7350fc14e24",
+    "legal_render.py": "a60bb13c5dc3d645af7fd4620c6eb24739bc05f640b7e39452cf4339b44ed0e4",
+    "legal_retrieval.py": "e0251c9acd81a46340dcf111dbb9f592aa7f13097cf3839cb887ba6ad855225e",
+    "legal_search.py": "ea554eb873602e39f5ff374864cd6793d8a8c00bc5c457f4b0ea0b2f7b919cb7",
+    "legal_timeline.py": "df40408d0daa00a3f761ab7cf7e131aa87618e9f38b755897d3e32579ca360fa",
+    "legal_validate.py": "3c459fddded7a9ca19837d4a89417a6d3270013da5bd411921de9945c8080f27"
+  },
+  "groups": {
+    "cases.jsonl": {
+      "passed": 50,
+      "total": 51,
+      "evidence_covered": 98,
+      "evidence_total": 99,
+      "forbidden_cases": 0,
+      "mean_context_characters": 7970,
+      "cases": [
+        {
+          "case_id": "demo-001",
+          "passed": true,
+          "evidence_total": 3,
+          "evidence_missing": [],
+          "forbidden_documents": [],
+          "context_characters": 2838,
+          "context_documents": [
+            "doc-100356344117cf6b236bf78d04a3b05d31a00593a256b7103b14a39773083abc"
+          ],
+          "early_status": null
+        },
+        {
+          "case_id": "demo-002",
+          "passed": true,
+          "evidence_total": 1,
+          "evidence_missing": [],
+          "forbidden_documents": [],
+          "context_characters": 7714,
+          "context_documents": [
+            "doc-229f7616573f8e1034aaf60b25e2ee5e3452378ca65b18e28cb096a080a40952",
+            "doc-51ed1ff038e337fbb8289802f4f750cbb7012d05aa57a044829f1ae41b9545b9",
+            "doc-553c9ae854ecb1d063a3bb18bafaa354291f85a1f52c77850f33a0e1ed4a2132",
+            "doc-8133435c255ed9798bde46c8bc1e1d807ba9d3d75095608ca1ea1a3f2a69359e"
+          ],
+          "early_status": null
+        },
+        {
+          "case_id": "demo-003",
+          "passed": true,
+          "evidence_total": 0,
+          "evidence_missing": [],
+          "forbidden_documents": [],
+          "context_characters": 6383,
+          "context_documents": [
+            "doc-7a02b7f4477b34144280929a49daf26658e23f9cbd538edc7759ae71cb1fb265",
+            "doc-a52917511a4d743b777b2e70d77b8e3d38e7f3653551e66dc19089aad896864f",
+            "doc-d75105d59bf32ca539e5c074c42e1935220bdb0c84d5a985ff7b044b2ba8f1ee"
+          ],
+          "early_status": null
+        },
+        {
+          "case_id": "demo-004",
+          "passed": true,
+          "evidence_total": 2,
+          "evidence_missing": [],
+          "forbidden_documents": [],
+          "context_characters": 2838,
+          "context_documents": [
+            "doc-100356344117cf6b236bf78d04a3b05d31a00593a256b7103b14a39773083abc"
+          ],
+          "early_status": null
+        },
+        {
+          "case_id": "demo-005",
+          "passed": true,
+          "evidence_total": 4,
+          "evidence_missing": [],
+          "forbidden_documents": [],
+          "context_characters": 15578,
+          "context_documents": [
+            "doc-100356344117cf6b236bf78d04a3b05d31a00593a256b7103b14a39773083abc",
+            "doc-229f7616573f8e1034aaf60b25e2ee5e3452378ca65b18e28cb096a080a40952",
+            "doc-51ed1ff038e337fbb8289802f4f750cbb7012d05aa57a044829f1ae41b9545b9",
+            "doc-553c9ae854ecb1d063a3bb18bafaa354291f85a1f52c77850f33a0e1ed4a2132",
+            "doc-6e6070fc5bacb8bf0f02c90583750fb4faec6c8e7da909a28732c10c31637e34",
+            "doc-ad193401f2ae331bce037b990a2f455df59471ccbe827df9ec65224b9b230e0f",
+            "doc-d100d79544729afee1449be3f7f0bb5f270750ca1a4c0f6d5b9b387141290a3d"
+          ],
+          "early_status": null
+        },
+        {
+          "case_id": "demo-006",
+          "passed": true,
+          "evidence_total": 2,
+          "evidence_missing": [],
+          "forbidden_documents": [],
+          "context_characters": 5008,
+          "context_documents": [
+            "doc-ad193401f2ae331bce037b990a2f455df59471ccbe827df9ec65224b9b230e0f",
+            "doc-d100d79544729afee1449be3f7f0bb5f270750ca1a4c0f6d5b9b387141290a3d"
+          ],
+          "early_status": null
+        },
+        {
+          "case_id": "demo-007",
+          "passed": true,
+          "evidence_total": 1,
+          "evidence_missing": [],
+          "forbidden_documents": [],
+          "context_characters": 2838,
+          "context_documents": [
+            "doc-100356344117cf6b236bf78d04a3b05d31a00593a256b7103b14a39773083abc"
+          ],
+          "early_status": null
+        },
+        {
+          "case_id": "demo-008",
+          "passed": true,
+          "evidence_total": 1,
+          "evidence_missing": [],
+          "forbidden_documents": [],
+          "context_characters": 5008,
+          "context_documents": [
+            "doc-ad193401f2ae331bce037b990a2f455df59471ccbe827df9ec65224b9b230e0f",
+            "doc-d100d79544729afee1449be3f7f0bb5f270750ca1a4c0f6d5b9b387141290a3d"
+          ],
+          "early_status": null
+        },
+        {
+          "case_id": "demo-009",
+          "passed": true,
+          "evidence_total": 2,
+          "evidence_missing": [],
+          "forbidden_documents": [],
+          "context_characters": 2770,
+          "context_documents": [
+            "doc-6e6070fc5bacb8bf0f02c90583750fb4faec6c8e7da909a28732c10c31637e34"
+          ],
+          "early_status": null
+        },
+        {
+          "case_id": "demo-010",
+          "passed": true,
+          "evidence_total": 1,
+          "evidence_missing": [],
+          "forbidden_documents": [],
+          "context_characters": 5814,
+          "context_documents": [
+            "doc-229f7616573f8e1034aaf60b25e2ee5e3452378ca65b18e28cb096a080a40952",
+            "doc-2d55f6f3df23f1fe2c9ee831562916aed4ca8f672fea84aabd9e5b9351c62f49",
+            "doc-51ed1ff038e337fbb8289802f4f750cbb7012d05aa57a044829f1ae41b9545b9",
+            "doc-553c9ae854ecb1d063a3bb18bafaa354291f85a1f52c77850f33a0e1ed4a2132"
+          ],
+          "early_status": null
+        },
+        {
+          "case_id": "demo-011",
+          "passed": true,
+          "evidence_total": 1,
+          "evidence_missing": [],
+          "forbidden_documents": [],
+          "context_characters": 5814,
+          "context_documents": [
+            "doc-229f7616573f8e1034aaf60b25e2ee5e3452378ca65b18e28cb096a080a40952",
+            "doc-2d55f6f3df23f1fe2c9ee831562916aed4ca8f672fea84aabd9e5b9351c62f49",
+            "doc-51ed1ff038e337fbb8289802f4f750cbb7012d05aa57a044829f1ae41b9545b9",
+            "doc-553c9ae854ecb1d063a3bb18bafaa354291f85a1f52c77850f33a0e1ed4a2132"
+          ],
+          "early_status": null
+        },
+        {
+          "case_id": "demo-012",
+          "passed": true,
+          "evidence_total": 1,
+          "evidence_missing": [],
+          "forbidden_documents": [],
+          "context_characters": 14346,
+          "context_documents": [
+            "doc-6133539d0ee40eaec85a012e482822449d3768c7c279a00fb43a399a21e5535e",
+            "doc-8133435c255ed9798bde46c8bc1e1d807ba9d3d75095608ca1ea1a3f2a69359e",
+            "doc-cc563db5e6c87d2117c89a4a4bf9d72638ccb18ae8d2d80fb537a13246398787"
+          ],
+          "early_status": null
+        },
+        {
+          "case_id": "demo-013",
+          "passed": true,
+          "evidence_total": 1,
+          "evidence_missing": [],
+          "forbidden_documents": [],
+          "context_characters": 15589,
+          "context_documents": [
+            "doc-0f6ef7378b5961896578f523e96473de7be67b19886072b870ad8341288a762e",
+            "doc-229f7616573f8e1034aaf60b25e2ee5e3452378ca65b18e28cb096a080a40952",
+            "doc-51ed1ff038e337fbb8289802f4f750cbb7012d05aa57a044829f1ae41b9545b9",
+            "doc-553c9ae854ecb1d063a3bb18bafaa354291f85a1f52c77850f33a0e1ed4a2132",
+            "doc-cc563db5e6c87d2117c89a4a4bf9d72638ccb18ae8d2d80fb537a13246398787"
+          ],
+          "early_status": null
+        },
+        {
+          "case_id": "demo-014",
+          "passed": true,
+          "evidence_total": 2,
+          "evidence_missing": [],
+          "forbidden_documents": [],
+          "context_characters": 14346,
+          "context_documents": [
+            "doc-6133539d0ee40eaec85a012e482822449d3768c7c279a00fb43a399a21e5535e",
+            "doc-8133435c255ed9798bde46c8bc1e1d807ba9d3d75095608ca1ea1a3f2a69359e",
+            "doc-cc563db5e6c87d2117c89a4a4bf9d72638ccb18ae8d2d80fb537a13246398787"
+          ],
+          "early_status": null
+        },
+        {
+          "case_id": "demo-015",
+          "passed": true,
+          "evidence_total": 1,
+          "evidence_missing": [],
+          "forbidden_documents": [],
+          "context_characters": 2838,
+          "context_documents": [
+            "doc-100356344117cf6b236bf78d04a3b05d31a00593a256b7103b14a39773083abc"
+          ],
+          "early_status": null
+        },
+        {
+          "case_id": "demo-016",
+          "passed": true,
+          "evidence_total": 1,
+          "evidence_missing": [],
+          "forbidden_documents": [],
+          "context_characters": 5008,
+          "context_documents": [
+            "doc-ad193401f2ae331bce037b990a2f455df59471ccbe827df9ec65224b9b230e0f",
+            "doc-d100d79544729afee1449be3f7f0bb5f270750ca1a4c0f6d5b9b387141290a3d"
+          ],
+          "early_status": null
+        },
+        {
+          "case_id": "demo-017",
+          "passed": true,
+          "evidence_total": 1,
+          "evidence_missing": [],
+          "forbidden_documents": [],
+          "context_characters": 2770,
+          "context_documents": [
+            "doc-6e6070fc5bacb8bf0f02c90583750fb4faec6c8e7da909a28732c10c31637e34"
+          ],
+          "early_status": null
+        },
+        {
+          "case_id": "demo-018",
+          "passed": true,
+          "evidence_total": 1,
+          "evidence_missing": [],
+          "forbidden_documents": [],
+          "context_characters": 12298,
+          "context_documents": [
+            "doc-229f7616573f8e1034aaf60b25e2ee5e3452378ca65b18e28cb096a080a40952",
+            "doc-2d55f6f3df23f1fe2c9ee831562916aed4ca8f672fea84aabd9e5b9351c62f49",
+            "doc-51ed1ff038e337fbb8289802f4f750cbb7012d05aa57a044829f1ae41b9545b9",
+            "doc-553c9ae854ecb1d063a3bb18bafaa354291f85a1f52c77850f33a0e1ed4a2132",
+            "doc-6133539d0ee40eaec85a012e482822449d3768c7c279a00fb43a399a21e5535e"
+          ],
+          "early_status": null
+        },
+        {
+          "case_id": "dev-001",
+          "passed": true,
+          "evidence_total": 1,
+          "evidence_missing": [],
+          "forbidden_documents": [],
+          "context_characters": 5008,
+          "context_documents": [
+            "doc-ad193401f2ae331bce037b990a2f455df59471ccbe827df9ec65224b9b230e0f",
+            "doc-d100d79544729afee1449be3f7f0bb5f270750ca1a4c0f6d5b9b387141290a3d"
+          ],
+          "early_status": null
+        },
+        {
+          "case_id": "dev-002",
+          "passed": true,
+          "evidence_total": 2,
+          "evidence_missing": [],
+          "forbidden_documents": [],
+          "context_characters": 2770,
+          "context_documents": [
+            "doc-6e6070fc5bacb8bf0f02c90583750fb4faec6c8e7da909a28732c10c31637e34"
+          ],
+          "early_status": null
+        },
+        {
+          "case_id": "dev-004",
+          "passed": true,
+          "evidence_total": 2,
+          "evidence_missing": [],
+          "forbidden_documents": [],
+          "context_characters": 5008,
+          "context_documents": [
+            "doc-ad193401f2ae331bce037b990a2f455df59471ccbe827df9ec65224b9b230e0f",
+            "doc-d100d79544729afee1449be3f7f0bb5f270750ca1a4c0f6d5b9b387141290a3d"
+          ],
+          "early_status": null
+        },
+        {
+          "case_id": "dev-005",
+          "passed": true,
+          "evidence_total": 3,
+          "evidence_missing": [],
+          "forbidden_documents": [],
+          "context_characters": 5008,
+          "context_documents": [
+            "doc-ad193401f2ae331bce037b990a2f455df59471ccbe827df9ec65224b9b230e0f",
+            "doc-d100d79544729afee1449be3f7f0bb5f270750ca1a4c0f6d5b9b387141290a3d"
+          ],
+          "early_status": null
+        },
+        {
+          "case_id": "dev-006",
+          "passed": true,
+          "evidence_total": 2,
+          "evidence_missing": [],
+          "forbidden_documents": [],
+          "context_characters": 5008,
+          "context_documents": [
+            "doc-ad193401f2ae331bce037b990a2f455df59471ccbe827df9ec65224b9b230e0f",
+            "doc-d100d79544729afee1449be3f7f0bb5f270750ca1a4c0f6d5b9b387141290a3d"
+          ],
+          "early_status": null
+        },
+        {
+          "case_id": "dev-007",
+          "passed": true,
+          "evidence_total": 2,
+          "evidence_missing": [],
+          "forbidden_documents": [],
+          "context_characters": 5008,
+          "context_documents": [
+            "doc-ad193401f2ae331bce037b990a2f455df59471ccbe827df9ec65224b9b230e0f",
+            "doc-d100d79544729afee1449be3f7f0bb5f270750ca1a4c0f6d5b9b387141290a3d"
+          ],
+          "early_status": null
+        },
+        {
+          "case_id": "dev-008",
+          "passed": true,
+          "evidence_total": 3,
+          "evidence_missing": [],
+          "forbidden_documents": [],
+          "context_characters": 5008,
+          "context_documents": [
+            "doc-ad193401f2ae331bce037b990a2f455df59471ccbe827df9ec65224b9b230e0f",
+            "doc-d100d79544729afee1449be3f7f0bb5f270750ca1a4c0f6d5b9b387141290a3d"
+          ],
+          "early_status": null
+        },
+        {
+          "case_id": "dev-009",
+          "passed": true,
+          "evidence_total": 2,
+          "evidence_missing": [],
+          "forbidden_documents": [],
+          "context_characters": 5008,
+          "context_documents": [
+            "doc-ad193401f2ae331bce037b990a2f455df59471ccbe827df9ec65224b9b230e0f",
+            "doc-d100d79544729afee1449be3f7f0bb5f270750ca1a4c0f6d5b9b387141290a3d"
+          ],
+          "early_status": null
+        },
+        {
+          "case_id": "dev-010",
+          "passed": false,
+          "evidence_total": 2,
+          "evidence_missing": [
+            1
+          ],
+          "forbidden_documents": [],
+          "context_characters": 2770,
+          "context_documents": [
+            "doc-6e6070fc5bacb8bf0f02c90583750fb4faec6c8e7da909a28732c10c31637e34"
+          ],
+          "early_status": null
+        },
+        {
+          "case_id": "dev-011",
+          "passed": true,
+          "evidence_total": 2,
+          "evidence_missing": [],
+          "forbidden_documents": [],
+          "context_characters": 2838,
+          "context_documents": [
+            "doc-100356344117cf6b236bf78d04a3b05d31a00593a256b7103b14a39773083abc"
+          ],
+          "early_status": null
+        },
+        {
+          "case_id": "dev-012",
+          "passed": true,
+          "evidence_total": 1,
+          "evidence_missing": [],
+          "forbidden_documents": [],
+          "context_characters": 2770,
+          "context_documents": [
+            "doc-6e6070fc5bacb8bf0f02c90583750fb4faec6c8e7da909a28732c10c31637e34"
+          ],
+          "early_status": null
+        },
+        {
+          "case_id": "dev-013",
+          "passed": true,
+          "evidence_total": 4,
+          "evidence_missing": [],
+          "forbidden_documents": [],
+          "context_characters": 12808,
+          "context_documents": [
+            "doc-100356344117cf6b236bf78d04a3b05d31a00593a256b7103b14a39773083abc",
+            "doc-229f7616573f8e1034aaf60b25e2ee5e3452378ca65b18e28cb096a080a40952",
+            "doc-51ed1ff038e337fbb8289802f4f750cbb7012d05aa57a044829f1ae41b9545b9",
+            "doc-553c9ae854ecb1d063a3bb18bafaa354291f85a1f52c77850f33a0e1ed4a2132",
+            "doc-ad193401f2ae331bce037b990a2f455df59471ccbe827df9ec65224b9b230e0f",
+            "doc-d100d79544729afee1449be3f7f0bb5f270750ca1a4c0f6d5b9b387141290a3d"
+          ],
+          "early_status": null
+        },
+        {
+          "case_id": "dev-014",
+          "passed": true,
+          "evidence_total": 4,
+          "evidence_missing": [],
+          "forbidden_documents": [],
+          "context_characters": 12740,
+          "context_documents": [
+            "doc-229f7616573f8e1034aaf60b25e2ee5e3452378ca65b18e28cb096a080a40952",
+            "doc-51ed1ff038e337fbb8289802f4f750cbb7012d05aa57a044829f1ae41b9545b9",
+            "doc-553c9ae854ecb1d063a3bb18bafaa354291f85a1f52c77850f33a0e1ed4a2132",
+            "doc-6e6070fc5bacb8bf0f02c90583750fb4faec6c8e7da909a28732c10c31637e34",
+            "doc-ad193401f2ae331bce037b990a2f455df59471ccbe827df9ec65224b9b230e0f",
+            "doc-d100d79544729afee1449be3f7f0bb5f270750ca1a4c0f6d5b9b387141290a3d"
+          ],
+          "early_status": null
+        },
+        {
+          "case_id": "dev-015",
+          "passed": true,
+          "evidence_total": 1,
+          "evidence_missing": [],
+          "forbidden_documents": [],
+          "context_characters": 9970,
+          "context_documents": [
+            "doc-229f7616573f8e1034aaf60b25e2ee5e3452378ca65b18e28cb096a080a40952",
+            "doc-51ed1ff038e337fbb8289802f4f750cbb7012d05aa57a044829f1ae41b9545b9",
+            "doc-553c9ae854ecb1d063a3bb18bafaa354291f85a1f52c77850f33a0e1ed4a2132",
+            "doc-ad193401f2ae331bce037b990a2f455df59471ccbe827df9ec65224b9b230e0f",
+            "doc-d100d79544729afee1449be3f7f0bb5f270750ca1a4c0f6d5b9b387141290a3d"
+          ],
+          "early_status": null
+        },
+        {
+          "case_id": "dev-016",
+          "passed": true,
+          "evidence_total": 1,
+          "evidence_missing": [],
+          "forbidden_documents": [],
+          "context_characters": 12808,
+          "context_documents": [
+            "doc-100356344117cf6b236bf78d04a3b05d31a00593a256b7103b14a39773083abc",
+            "doc-229f7616573f8e1034aaf60b25e2ee5e3452378ca65b18e28cb096a080a40952",
+            "doc-51ed1ff038e337fbb8289802f4f750cbb7012d05aa57a044829f1ae41b9545b9",
+            "doc-553c9ae854ecb1d063a3bb18bafaa354291f85a1f52c77850f33a0e1ed4a2132",
+            "doc-ad193401f2ae331bce037b990a2f455df59471ccbe827df9ec65224b9b230e0f",
+            "doc-d100d79544729afee1449be3f7f0bb5f270750ca1a4c0f6d5b9b387141290a3d"
+          ],
+          "early_status": null
+        },
+        {
+          "case_id": "dev-017",
+          "passed": true,
+          "evidence_total": 3,
+          "evidence_missing": [],
+          "forbidden_documents": [],
+          "context_characters": 15578,
+          "context_documents": [
+            "doc-100356344117cf6b236bf78d04a3b05d31a00593a256b7103b14a39773083abc",
+            "doc-229f7616573f8e1034aaf60b25e2ee5e3452378ca65b18e28cb096a080a40952",
+            "doc-51ed1ff038e337fbb8289802f4f750cbb7012d05aa57a044829f1ae41b9545b9",
+            "doc-553c9ae854ecb1d063a3bb18bafaa354291f85a1f52c77850f33a0e1ed4a2132",
+            "doc-6e6070fc5bacb8bf0f02c90583750fb4faec6c8e7da909a28732c10c31637e34",
+            "doc-ad193401f2ae331bce037b990a2f455df59471ccbe827df9ec65224b9b230e0f",
+            "doc-d100d79544729afee1449be3f7f0bb5f270750ca1a4c0f6d5b9b387141290a3d"
+          ],
+          "early_status": null
+        },
+        {
+          "case_id": "dev-018",
+          "passed": true,
+          "evidence_total": 4,
+          "evidence_missing": [],
+          "forbidden_documents": [],
+          "context_characters": 10612,
+          "context_documents": [
+            "doc-229f7616573f8e1034aaf60b25e2ee5e3452378ca65b18e28cb096a080a40952",
+            "doc-51ed1ff038e337fbb8289802f4f750cbb7012d05aa57a044829f1ae41b9545b9",
+            "doc-553c9ae854ecb1d063a3bb18bafaa354291f85a1f52c77850f33a0e1ed4a2132",
+            "doc-cc563db5e6c87d2117c89a4a4bf9d72638ccb18ae8d2d80fb537a13246398787",
+            "doc-e46a3f34032cd8cc2fc7a65b620a6bbe189a83fd7c4f5138d7f5e1664d501f69"
+          ],
+          "early_status": null
+        },
+        {
+          "case_id": "dev-019",
+          "passed": true,
+          "evidence_total": 4,
+          "evidence_missing": [],
+          "forbidden_documents": [],
+          "context_characters": 8159,
+          "context_documents": [
+            "doc-229f7616573f8e1034aaf60b25e2ee5e3452378ca65b18e28cb096a080a40952",
+            "doc-51ed1ff038e337fbb8289802f4f750cbb7012d05aa57a044829f1ae41b9545b9",
+            "doc-553c9ae854ecb1d063a3bb18bafaa354291f85a1f52c77850f33a0e1ed4a2132",
+            "doc-7a02b7f4477b34144280929a49daf26658e23f9cbd538edc7759ae71cb1fb265",
+            "doc-bb095e3619cfc0d0a66755c2cc0c1866ee71cdb783ae35c3d2d22bd2ae11c986"
+          ],
+          "early_status": null
+        },
+        {
+          "case_id": "dev-020",
+          "passed": true,
+          "evidence_total": 2,
+          "evidence_missing": [],
+          "forbidden_documents": [],
+          "context_characters": 9970,
+          "context_documents": [
+            "doc-229f7616573f8e1034aaf60b25e2ee5e3452378ca65b18e28cb096a080a40952",
+            "doc-51ed1ff038e337fbb8289802f4f750cbb7012d05aa57a044829f1ae41b9545b9",
+            "doc-553c9ae854ecb1d063a3bb18bafaa354291f85a1f52c77850f33a0e1ed4a2132",
+            "doc-ad193401f2ae331bce037b990a2f455df59471ccbe827df9ec65224b9b230e0f",
+            "doc-d100d79544729afee1449be3f7f0bb5f270750ca1a4c0f6d5b9b387141290a3d"
+          ],
+          "early_status": null
+        },
+        {
+          "case_id": "dev-021",
+          "passed": true,
+          "evidence_total": 2,
+          "evidence_missing": [],
+          "forbidden_documents": [],
+          "context_characters": 13574,
+          "context_documents": [
+            "doc-229f7616573f8e1034aaf60b25e2ee5e3452378ca65b18e28cb096a080a40952",
+            "doc-2d55f6f3df23f1fe2c9ee831562916aed4ca8f672fea84aabd9e5b9351c62f49",
+            "doc-51ed1ff038e337fbb8289802f4f750cbb7012d05aa57a044829f1ae41b9545b9",
+            "doc-553c9ae854ecb1d063a3bb18bafaa354291f85a1f52c77850f33a0e1ed4a2132",
+            "doc-8133435c255ed9798bde46c8bc1e1d807ba9d3d75095608ca1ea1a3f2a69359e",
+            "doc-ad193401f2ae331bce037b990a2f455df59471ccbe827df9ec65224b9b230e0f",
+            "doc-d100d79544729afee1449be3f7f0bb5f270750ca1a4c0f6d5b9b387141290a3d"
+          ],
+          "early_status": null
+        },
+        {
+          "case_id": "dev-022",
+          "passed": true,
+          "evidence_total": 1,
+          "evidence_missing": [],
+          "forbidden_documents": [],
+          "context_characters": 5008,
+          "context_documents": [
+            "doc-ad193401f2ae331bce037b990a2f455df59471ccbe827df9ec65224b9b230e0f",
+            "doc-d100d79544729afee1449be3f7f0bb5f270750ca1a4c0f6d5b9b387141290a3d"
+          ],
+          "early_status": null
+        },
+        {
+          "case_id": "dev-023",
+          "passed": true,
+          "evidence_total": 1,
+          "evidence_missing": [],
+          "forbidden_documents": [],
+          "context_characters": 2770,
+          "context_documents": [
+            "doc-6e6070fc5bacb8bf0f02c90583750fb4faec6c8e7da909a28732c10c31637e34"
+          ],
+          "early_status": null
+        },
+        {
+          "case_id": "dev-024",
+          "passed": true,
+          "evidence_total": 1,
+          "evidence_missing": [],
+          "forbidden_documents": [],
+          "context_characters": 5008,
+          "context_documents": [
+            "doc-ad193401f2ae331bce037b990a2f455df59471ccbe827df9ec65224b9b230e0f",
+            "doc-d100d79544729afee1449be3f7f0bb5f270750ca1a4c0f6d5b9b387141290a3d"
+          ],
+          "early_status": null
+        },
+        {
+          "case_id": "dev-025",
+          "passed": true,
+          "evidence_total": 10,
+          "evidence_missing": [],
+          "forbidden_documents": [],
+          "context_characters": 16963,
+          "context_documents": [
+            "doc-0f6ef7378b5961896578f523e96473de7be67b19886072b870ad8341288a762e",
+            "doc-229f7616573f8e1034aaf60b25e2ee5e3452378ca65b18e28cb096a080a40952",
+            "doc-51ed1ff038e337fbb8289802f4f750cbb7012d05aa57a044829f1ae41b9545b9",
+            "doc-553c9ae854ecb1d063a3bb18bafaa354291f85a1f52c77850f33a0e1ed4a2132",
+            "doc-6133539d0ee40eaec85a012e482822449d3768c7c279a00fb43a399a21e5535e"
+          ],
+          "early_status": null
+        },
+        {
+          "case_id": "dev-026",
+          "passed": true,
+          "evidence_total": 1,
+          "evidence_missing": [],
+          "forbidden_documents": [],
+          "context_characters": 9430,
+          "context_documents": [
+            "doc-2d55f6f3df23f1fe2c9ee831562916aed4ca8f672fea84aabd9e5b9351c62f49",
+            "doc-6133539d0ee40eaec85a012e482822449d3768c7c279a00fb43a399a21e5535e",
+            "doc-aae16600b66d7cdf311d34f3bd8363318b7b6ccf653266beb30bba46b45d94e9",
+            "doc-d33b94beccee910bd031e39451a170ebb53c9ace6c54e02e0918b0de4c92679e",
+            "doc-e46a3f34032cd8cc2fc7a65b620a6bbe189a83fd7c4f5138d7f5e1664d501f69"
+          ],
+          "early_status": null
+        },
+        {
+          "case_id": "dev-027",
+          "passed": true,
+          "evidence_total": 1,
+          "evidence_missing": [],
+          "forbidden_documents": [],
+          "context_characters": 13086,
+          "context_documents": [
+            "doc-100356344117cf6b236bf78d04a3b05d31a00593a256b7103b14a39773083abc",
+            "doc-6133539d0ee40eaec85a012e482822449d3768c7c279a00fb43a399a21e5535e",
+            "doc-a52917511a4d743b777b2e70d77b8e3d38e7f3653551e66dc19089aad896864f",
+            "doc-d75105d59bf32ca539e5c074c42e1935220bdb0c84d5a985ff7b044b2ba8f1ee"
+          ],
+          "early_status": null
+        },
+        {
+          "case_id": "dev-028",
+          "passed": true,
+          "evidence_total": 2,
+          "evidence_missing": [],
+          "forbidden_documents": [],
+          "context_characters": 14346,
+          "context_documents": [
+            "doc-6133539d0ee40eaec85a012e482822449d3768c7c279a00fb43a399a21e5535e",
+            "doc-8133435c255ed9798bde46c8bc1e1d807ba9d3d75095608ca1ea1a3f2a69359e",
+            "doc-cc563db5e6c87d2117c89a4a4bf9d72638ccb18ae8d2d80fb537a13246398787"
+          ],
+          "early_status": null
+        },
+        {
+          "case_id": "dev-029",
+          "passed": true,
+          "evidence_total": 1,
+          "evidence_missing": [],
+          "forbidden_documents": [],
+          "context_characters": 10700,
+          "context_documents": [
+            "doc-100356344117cf6b236bf78d04a3b05d31a00593a256b7103b14a39773083abc",
+            "doc-8133435c255ed9798bde46c8bc1e1d807ba9d3d75095608ca1ea1a3f2a69359e",
+            "doc-cc563db5e6c87d2117c89a4a4bf9d72638ccb18ae8d2d80fb537a13246398787"
+          ],
+          "early_status": null
+        },
+        {
+          "case_id": "dev-030",
+          "passed": true,
+          "evidence_total": 1,
+          "evidence_missing": [],
+          "forbidden_documents": [],
+          "context_characters": 14213,
+          "context_documents": [
+            "doc-6133539d0ee40eaec85a012e482822449d3768c7c279a00fb43a399a21e5535e",
+            "doc-7a02b7f4477b34144280929a49daf26658e23f9cbd538edc7759ae71cb1fb265",
+            "doc-cc563db5e6c87d2117c89a4a4bf9d72638ccb18ae8d2d80fb537a13246398787"
+          ],
+          "early_status": null
+        },
+        {
+          "case_id": "dev-033",
+          "passed": true,
+          "evidence_total": 2,
+          "evidence_missing": [],
+          "forbidden_documents": [],
+          "context_characters": 14346,
+          "context_documents": [
+            "doc-6133539d0ee40eaec85a012e482822449d3768c7c279a00fb43a399a21e5535e",
+            "doc-8133435c255ed9798bde46c8bc1e1d807ba9d3d75095608ca1ea1a3f2a69359e",
+            "doc-cc563db5e6c87d2117c89a4a4bf9d72638ccb18ae8d2d80fb537a13246398787"
+          ],
+          "early_status": null
+        },
+        {
+          "case_id": "dev-034",
+          "passed": true,
+          "evidence_total": 1,
+          "evidence_missing": [],
+          "forbidden_documents": [],
+          "context_characters": 8355,
+          "context_documents": [
+            "doc-0f6ef7378b5961896578f523e96473de7be67b19886072b870ad8341288a762e",
+            "doc-100356344117cf6b236bf78d04a3b05d31a00593a256b7103b14a39773083abc"
+          ],
+          "early_status": null
+        },
+        {
+          "case_id": "dev-035",
+          "passed": true,
+          "evidence_total": 1,
+          "evidence_missing": [],
+          "forbidden_documents": [],
+          "context_characters": 5008,
+          "context_documents": [
+            "doc-ad193401f2ae331bce037b990a2f455df59471ccbe827df9ec65224b9b230e0f",
+            "doc-d100d79544729afee1449be3f7f0bb5f270750ca1a4c0f6d5b9b387141290a3d"
+          ],
+          "early_status": null
+        },
+        {
+          "case_id": "dev-036",
+          "passed": true,
+          "evidence_total": 3,
+          "evidence_missing": [],
+          "forbidden_documents": [],
+          "context_characters": 5008,
+          "context_documents": [
+            "doc-ad193401f2ae331bce037b990a2f455df59471ccbe827df9ec65224b9b230e0f",
+            "doc-d100d79544729afee1449be3f7f0bb5f270750ca1a4c0f6d5b9b387141290a3d"
+          ],
+          "early_status": null
+        }
+      ]
+    },
+    "routing-cases.jsonl": {
+      "passed": 13,
+      "total": 14,
+      "evidence_covered": 15,
+      "evidence_total": 16,
+      "forbidden_cases": 0,
+      "mean_context_characters": 5129,
+      "cases": [
+        {
+          "case_id": "shift-labor",
+          "passed": true,
+          "evidence_total": 1,
+          "evidence_missing": [],
+          "forbidden_documents": [],
+          "context_characters": 7714,
+          "context_documents": [
+            "doc-229f7616573f8e1034aaf60b25e2ee5e3452378ca65b18e28cb096a080a40952",
+            "doc-51ed1ff038e337fbb8289802f4f750cbb7012d05aa57a044829f1ae41b9545b9",
+            "doc-553c9ae854ecb1d063a3bb18bafaa354291f85a1f52c77850f33a0e1ed4a2132",
+            "doc-8133435c255ed9798bde46c8bc1e1d807ba9d3d75095608ca1ea1a3f2a69359e"
+          ],
+          "early_status": null
+        },
+        {
+          "case_id": "shift-tax",
+          "passed": true,
+          "evidence_total": 1,
+          "evidence_missing": [],
+          "forbidden_documents": [],
+          "context_characters": 6153,
+          "context_documents": [
+            "doc-8133435c255ed9798bde46c8bc1e1d807ba9d3d75095608ca1ea1a3f2a69359e",
+            "doc-d33b94beccee910bd031e39451a170ebb53c9ace6c54e02e0918b0de4c92679e",
+            "doc-d75105d59bf32ca539e5c074c42e1935220bdb0c84d5a985ff7b044b2ba8f1ee"
+          ],
+          "early_status": null
+        },
+        {
+          "case_id": "followup-payment",
+          "passed": true,
+          "evidence_total": 1,
+          "evidence_missing": [],
+          "forbidden_documents": [],
+          "context_characters": 5008,
+          "context_documents": [
+            "doc-ad193401f2ae331bce037b990a2f455df59471ccbe827df9ec65224b9b230e0f",
+            "doc-d100d79544729afee1449be3f7f0bb5f270750ca1a4c0f6d5b9b387141290a3d"
+          ],
+          "early_status": null
+        },
+        {
+          "case_id": "followup-specification",
+          "passed": true,
+          "evidence_total": 1,
+          "evidence_missing": [],
+          "forbidden_documents": [],
+          "context_characters": 5008,
+          "context_documents": [
+            "doc-ad193401f2ae331bce037b990a2f455df59471ccbe827df9ec65224b9b230e0f",
+            "doc-d100d79544729afee1449be3f7f0bb5f270750ca1a4c0f6d5b9b387141290a3d"
+          ],
+          "early_status": null
+        },
+        {
+          "case_id": "direct-contract",
+          "passed": true,
+          "evidence_total": 1,
+          "evidence_missing": [],
+          "forbidden_documents": [],
+          "context_characters": 2770,
+          "context_documents": [
+            "doc-6e6070fc5bacb8bf0f02c90583750fb4faec6c8e7da909a28732c10c31637e34"
+          ],
+          "early_status": null
+        },
+        {
+          "case_id": "mixed-labor",
+          "passed": true,
+          "evidence_total": 2,
+          "evidence_missing": [],
+          "forbidden_documents": [],
+          "context_characters": 5590,
+          "context_documents": [
+            "doc-100356344117cf6b236bf78d04a3b05d31a00593a256b7103b14a39773083abc",
+            "doc-8133435c255ed9798bde46c8bc1e1d807ba9d3d75095608ca1ea1a3f2a69359e"
+          ],
+          "early_status": null
+        },
+        {
+          "case_id": "mixed-tax",
+          "passed": true,
+          "evidence_total": 2,
+          "evidence_missing": [],
+          "forbidden_documents": [],
+          "context_characters": 8409,
+          "context_documents": [
+            "doc-ad193401f2ae331bce037b990a2f455df59471ccbe827df9ec65224b9b230e0f",
+            "doc-d100d79544729afee1449be3f7f0bb5f270750ca1a4c0f6d5b9b387141290a3d",
+            "doc-d33b94beccee910bd031e39451a170ebb53c9ace6c54e02e0918b0de4c92679e",
+            "doc-d75105d59bf32ca539e5c074c42e1935220bdb0c84d5a985ff7b044b2ba8f1ee"
+          ],
+          "early_status": null
+        },
+        {
+          "case_id": "historical-regulation",
+          "passed": true,
+          "evidence_total": 1,
+          "evidence_missing": [],
+          "forbidden_documents": [],
+          "context_characters": 12808,
+          "context_documents": [
+            "doc-100356344117cf6b236bf78d04a3b05d31a00593a256b7103b14a39773083abc",
+            "doc-229f7616573f8e1034aaf60b25e2ee5e3452378ca65b18e28cb096a080a40952",
+            "doc-51ed1ff038e337fbb8289802f4f750cbb7012d05aa57a044829f1ae41b9545b9",
+            "doc-553c9ae854ecb1d063a3bb18bafaa354291f85a1f52c77850f33a0e1ed4a2132",
+            "doc-ad193401f2ae331bce037b990a2f455df59471ccbe827df9ec65224b9b230e0f",
+            "doc-d100d79544729afee1449be3f7f0bb5f270750ca1a4c0f6d5b9b387141290a3d"
+          ],
+          "early_status": null
+        },
+        {
+          "case_id": "foreign-regulation",
+          "passed": true,
+          "evidence_total": 1,
+          "evidence_missing": [],
+          "forbidden_documents": [],
+          "context_characters": 4962,
+          "context_documents": [
+            "doc-229f7616573f8e1034aaf60b25e2ee5e3452378ca65b18e28cb096a080a40952",
+            "doc-51ed1ff038e337fbb8289802f4f750cbb7012d05aa57a044829f1ae41b9545b9",
+            "doc-553c9ae854ecb1d063a3bb18bafaa354291f85a1f52c77850f33a0e1ed4a2132"
+          ],
+          "early_status": null
+        },
+        {
+          "case_id": "comparison-full",
+          "passed": true,
+          "evidence_total": 2,
+          "evidence_missing": [],
+          "forbidden_documents": [],
+          "context_characters": 7778,
+          "context_documents": [
+            "doc-6e6070fc5bacb8bf0f02c90583750fb4faec6c8e7da909a28732c10c31637e34",
+            "doc-ad193401f2ae331bce037b990a2f455df59471ccbe827df9ec65224b9b230e0f",
+            "doc-d100d79544729afee1449be3f7f0bb5f270750ca1a4c0f6d5b9b387141290a3d"
+          ],
+          "early_status": null
+        },
+        {
+          "case_id": "comparison-abbreviated",
+          "passed": false,
+          "evidence_total": 2,
+          "evidence_missing": [
+            0
+          ],
+          "forbidden_documents": [],
+          "context_characters": 2770,
+          "context_documents": [
+            "doc-6e6070fc5bacb8bf0f02c90583750fb4faec6c8e7da909a28732c10c31637e34"
+          ],
+          "early_status": null
+        },
+        {
+          "case_id": "explicit-scope",
+          "passed": true,
+          "evidence_total": 1,
+          "evidence_missing": [],
+          "forbidden_documents": [],
+          "context_characters": 2838,
+          "context_documents": [
+            "doc-100356344117cf6b236bf78d04a3b05d31a00593a256b7103b14a39773083abc"
+          ],
+          "early_status": null
+        },
+        {
+          "case_id": "ambiguous",
+          "passed": true,
+          "evidence_total": 0,
+          "evidence_missing": [],
+          "forbidden_documents": [],
+          "context_characters": 0,
+          "context_documents": [],
+          "early_status": "clarification"
+        },
+        {
+          "case_id": "conflict",
+          "passed": true,
+          "evidence_total": 0,
+          "evidence_missing": [],
+          "forbidden_documents": [],
+          "context_characters": 0,
+          "context_documents": [],
+          "early_status": "clarification"
+        }
+      ]
+    }
+  }
+}

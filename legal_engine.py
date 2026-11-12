@@ -104,7 +104,8 @@ class RetrievalEngine:
         chosen = {p.document_id for p in selected}
         # Document-level scoring prevents repeated contract headers from hiding
         # a short normative document whose decisive clause has different inflection.
-        chosen.update(hit.document_id for hit in self._discovery.search(search_text, top_k=3)
+        discovery_text = search_text if identity.status == 'exact' else re.sub(r'\b[12]\d{3}\b', ' ', search_text)
+        chosen.update(hit.document_id for hit in self._discovery.search(discovery_text, top_k=3)
                       if not effective.document_ids or hit.document_id in effective.document_ids)
         numbers = set().union(*(document_numbers(self._documents[did].source_name) for did in chosen))
         families = {re.split(r'\bред(?:акция)?\b', self._documents[did].source_name.casefold())[0]
