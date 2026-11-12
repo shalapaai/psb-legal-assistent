@@ -5,7 +5,7 @@ from typing import Protocol
 from dataclasses import replace
 import re
 
-from legal_contracts import Answer, AnswerStatus, Document, Passage, Query
+from legal_contracts import Answer, AnswerStatus, Document, DocumentKind, Passage, Query
 from legal_entities import DocumentIdentityIndex
 from legal_history import retrieval_text
 from legal_render import render_answer
@@ -40,12 +40,19 @@ class RetrievalEngine:
 
     def __init__(self, documents: Sequence[Document], passages: Sequence[Passage],
                  client: Completer, *, top_k: int = 4):
-        from legal_search import SearchIndex
+        from legal_search import SearchIndex, tokenize
         from legal_timeline import build_timeline
 
         if type(top_k) is not int or top_k <= 0:
             raise ValueError('top_k должен быть положительным целым')
         self._index = SearchIndex(documents, passages)
+        laws = [d for d in documents if d.kind is DocumentKind.LAW]
+        self._law_index = SearchIndex(laws, [p for p in passages
+                                            if p.document_id in {d.document_id for d in laws}])
+        company_terms = set().union(*(set(tokenize(d.text)) for d in documents
+                                      if d.kind is DocumentKind.COMPANY))
+        self._law_topics = set().union(*(set(tokenize(d.title)) for d in laws)) - company_terms
+        self._law_topics.difference_update(tokenize('Источник изменения дополнения редакция'))
         self._relations = build_timeline(tuple(documents)).relations
         self._entities = DocumentIdentityIndex(documents)
         self._documents = {d.document_id: d for d in documents}
@@ -71,7 +78,15 @@ class RetrievalEngine:
                             missing_information=('Однозначный номер договора и контрагент.',),
                             clarification_question=question)
             return replace(result, answer_text=render_answer(result, {}, {}))
-        effective = replace(query, document_ids=identity.document_ids) if identity.status == 'exact' else query
+        from legal_search import tokenize
+
+        needs_law = bool(set(tokenize(query.question)) & self._law_topics) or bool(re.search(
+            r'\b(?:закон\w*|кодекс\w*|тк|нк|гк|коап|фз)\b', query.question, re.I))
+        scoped_ids = identity.document_ids
+        if identity.status == 'exact' and needs_law and not query.document_ids:
+            scoped_ids = tuple(sorted(set(scoped_ids) | {
+                d.document_id for d in self._documents.values() if d.kind is DocumentKind.LAW}))
+        effective = replace(query, document_ids=scoped_ids) if identity.status == 'exact' else query
         search_text = retrieval_text(query)
         limit = self._passage_count if effective.document_ids else self._top_k
         hits = self._index.search(search_text, top_k=limit)
@@ -80,6 +95,12 @@ class RetrievalEngine:
         from legal_search import document_numbers
 
         selected = [self._index.passage(h.passage_id) for h in hits]
+        if needs_law:
+            law_hits = self._law_index.search(query.question, top_k=self._top_k)
+            selected_ids = {p.passage_id for p in selected}
+            selected.extend(self._index.passage(h.passage_id) for h in law_hits
+                            if h.passage_id not in selected_ids
+                            and (not query.document_ids or h.document_id in query.document_ids))
         chosen = {p.document_id for p in selected}
         # Document-level scoring prevents repeated contract headers from hiding
         # a short normative document whose decisive clause has different inflection.

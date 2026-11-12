@@ -1,3 +1,4 @@
 stage,report,main_cases,main_evidence,routing_cases,forbidden_cases,unit_tests_passed
 baseline,routing-00-baseline.json,49/51,94/99,8/14,2,103
 history,routing-01-history.json,49/51,94/99,10/14,0,103
+law-scope,routing-02-law-scope.json,49/51,94/99,12/14,0,103
