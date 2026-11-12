@@ -40,10 +40,12 @@ class RetrievalEngine:
     def __init__(self, documents: Sequence[Document], passages: Sequence[Passage],
                  client: Completer, *, top_k: int = 4):
         from legal_search import SearchIndex
+        from legal_timeline import build_timeline
 
         if type(top_k) is not int or top_k <= 0:
             raise ValueError('top_k должен быть положительным целым')
         self._index = SearchIndex(documents, passages)
+        self._relations = build_timeline(tuple(documents)).relations
         self._entities = DocumentIdentityIndex(documents)
         self._documents = {d.document_id: d for d in documents}
         self._client = client
@@ -89,6 +91,9 @@ class RetrievalEngine:
             family = re.split(r'\bред(?:акция)?\b', document.source_name.casefold())[0]
             if numbers & document_numbers(document.source_name) or family in families:
                 chosen.add(document.document_id)
+        from legal_retrieval import related_documents
+
+        chosen = related_documents(chosen, self._relations, effective.document_ids)
         # Short documents retain all exceptions, dates and amendment scope. Long
         # laws stay passage-based; no source is clipped or relabelled as current.
         used = {p.passage_id for p in selected}
