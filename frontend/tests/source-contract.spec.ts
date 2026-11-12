@@ -50,7 +50,7 @@ test('multiple references to one document require just one document request', as
   }
 })
 
-for (const fault of ['wrong id', 'bad date', 'wrong document', 'bad offsets', 'forged quote', 'HTTP 404']) {
+for (const fault of ['wrong id', 'bad date', 'changed metadata', 'wrong document', 'bad offsets', 'forged quote', 'HTTP 404']) {
   test(`${fault} cannot replace a previously verified source snapshot`, async () => {
     let broken = false
     const repository = new SourceRepository(async input => {
@@ -60,6 +60,7 @@ for (const fault of ['wrong id', 'bad date', 'wrong document', 'bad offsets', 'f
         if (url.includes('/documents/')) {
           if (fault === 'wrong id') value.document_id = 'not-requested'
           if (fault === 'bad date') value.valid_from = '2025-02-31'
+          if (fault === 'changed metadata') value.valid_from = '2025-01-01'
         } else {
           if (fault === 'wrong document') value.document_id = 'different-file'
           if (fault === 'bad offsets') { value.start = Number(value.start) + 1; value.end = Number(value.end) + 1 }

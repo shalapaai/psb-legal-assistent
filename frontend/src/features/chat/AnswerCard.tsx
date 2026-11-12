@@ -3,6 +3,7 @@ import type { Answer } from '../../shared/contracts'
 import { followUp, statusLabels } from './follow-up'
 import { SourceCard } from '../sources/SourceCard'
 import type { SourceReference } from '../sources/resolveSource'
+import type { ContextState } from '../sources/useSourceContext'
 
 const continueLabels: Partial<Record<Answer['status'], string>> = {
   insufficient_evidence: 'Уточнить вопрос',
@@ -10,8 +11,9 @@ const continueLabels: Partial<Record<Answer['status'], string>> = {
   out_of_scope: 'Задать юридический вопрос',
 }
 
-export function AnswerCard({ answer, isCurrent, retry, continueChat, openSource }: {
+export function AnswerCard({ answer, sourceContext, isCurrent, retry, continueChat, openSource }: {
   answer: Answer; retry: () => void; continueChat: () => void
+  sourceContext: ContextState
   isCurrent: boolean
   openSource: (source: SourceReference, trigger: HTMLElement) => void
 }) {
@@ -42,7 +44,7 @@ export function AnswerCard({ answer, isCurrent, retry, continueChat, openSource 
     {answer.clarification_question && <p className="clarification-question">{answer.clarification_question}</p>}
     {answer.sources.length > 0 && <section className="sources" aria-label="Основания ответа">
       <h3>Основания <span>{answer.sources.length}</span></h3>
-      {answer.sources.map((source, index) => <SourceCard key={source.passage_id}
+      {answer.sources.map((source, index) => <SourceCard key={source.passage_id} state={sourceContext}
         source={source} number={index + 1} id={`${id}-${source.passage_id}`}
         expanded={expanded === source.passage_id}
         toggle={() => setExpanded(expanded === source.passage_id ? null : source.passage_id)}
