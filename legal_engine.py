@@ -7,6 +7,7 @@ import re
 
 from legal_contracts import Answer, AnswerStatus, Document, Passage, Query
 from legal_entities import DocumentIdentityIndex
+from legal_history import retrieval_text
 from legal_render import render_answer
 from legal_generation import Completer, generate_answer
 
@@ -40,10 +41,12 @@ class RetrievalEngine:
     def __init__(self, documents: Sequence[Document], passages: Sequence[Passage],
                  client: Completer, *, top_k: int = 4):
         from legal_search import SearchIndex
+        from legal_timeline import build_timeline
 
         if type(top_k) is not int or top_k <= 0:
             raise ValueError('top_k должен быть положительным целым')
         self._index = SearchIndex(documents, passages)
+        self._relations = build_timeline(tuple(documents)).relations
         self._entities = DocumentIdentityIndex(documents)
         self._documents = {d.document_id: d for d in documents}
         self._client = client
@@ -69,7 +72,7 @@ class RetrievalEngine:
                             clarification_question=question)
             return replace(result, answer_text=render_answer(result, {}, {}))
         effective = replace(query, document_ids=identity.document_ids) if identity.status == 'exact' else query
-        search_text = '\n'.join([m.content for m in query.history] + [query.question])
+        search_text = retrieval_text(query)
         limit = self._passage_count if effective.document_ids else self._top_k
         hits = self._index.search(search_text, top_k=limit)
         if effective.document_ids:
@@ -89,6 +92,9 @@ class RetrievalEngine:
             family = re.split(r'\bред(?:акция)?\b', document.source_name.casefold())[0]
             if numbers & document_numbers(document.source_name) or family in families:
                 chosen.add(document.document_id)
+        from legal_retrieval import related_documents
+
+        chosen = related_documents(chosen, self._relations, effective.document_ids)
         # Short documents retain all exceptions, dates and amendment scope. Long
         # laws stay passage-based; no source is clipped or relabelled as current.
         used = {p.passage_id for p in selected}
