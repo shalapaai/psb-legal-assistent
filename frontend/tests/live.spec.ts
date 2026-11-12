@@ -111,3 +111,66 @@ test('long conversation stays within the UTF-8 request budget', async ({ page })
   expect(Math.max(...sizes)).toBeLessThanOrEqual(100_000)
   await expect(page.getByRole('heading', { name: 'Не удалось получить ответ' })).toHaveCount(0)
 })
+
+test('a failed next request cannot present the previous answer or a draft as new', async ({ page }) => {
+  let calls = 0
+  await page.route('**/api/questions', route => {
+    const body = route.request().postDataJSON()
+    calls++
+    return route.fulfill({ json: calls === 1 ? response(body.request_id) : {
+      ...response(body.request_id), claims: [], sources: [], draft: 'INTERNAL_DRAFT_NEVER_RENDER',
+    } })
+  })
+  await sources(page)
+  await page.goto('/')
+  await submit(page, 'Первый вопрос')
+  await expect(page.locator('.sources')).toHaveCount(1)
+  await submit(page, 'Другой вопрос с повреждённым ответом')
+  await expect(page.getByRole('article')).toHaveCount(2)
+  const last = page.getByRole('article').last()
+  await expect(last.getByRole('heading', { name: 'Не удалось получить ответ' })).toBeVisible()
+  await expect(last.locator('.sources')).toHaveCount(0)
+  await expect(last).not.toContainText('450 000')
+  await expect(page.locator('body')).not.toContainText('INTERNAL_DRAFT_NEVER_RENDER')
+  await expect(page.locator('.sources')).toHaveCount(1)
+})
+
+test('new conversation discards a delayed live response and starts without old history', async ({ page }) => {
+  let release!: () => void
+  let started!: () => void
+  const held = new Promise<void>(resolve => { release = resolve })
+  const received = new Promise<void>(resolve => { started = resolve })
+  const requests: { request_id: string; history: unknown[] }[] = []
+  await page.route('**/api/questions', async route => {
+    const body = route.request().postDataJSON()
+    requests.push(body)
+    if (requests.length === 1) { started(); await held }
+    await route.fulfill({ json: response(body.request_id) }).catch(() => {})
+  })
+  await sources(page)
+  await page.goto('/')
+  await submit(page, 'Старый вопрос')
+  await received
+  await expect(page.getByRole('status')).toBeVisible()
+  await page.getByRole('button', { name: 'Новый диалог' }).click()
+  release()
+  await submit(page, 'Новый независимый вопрос')
+  await expect(page.getByRole('article')).toHaveCount(1)
+  await expect(page.locator('.user-message')).toHaveCount(1)
+  await expect(page.locator('.user-message')).toContainText('Новый независимый вопрос')
+  expect(requests[1].history).toEqual([])
+  expect(requests[0].request_id).not.toBe(requests[1].request_id)
+})
+
+test('valid technical_error contract on 503 retains the safe server explanation', async ({ page }) => {
+  await page.route('**/api/questions', route => route.fulfill({ status: 503, json: {
+    request_id: route.request().postDataJSON().request_id, status: 'technical_error',
+    answer_text: 'Не удалось подтвердить ответ по источникам.', claims: [], sources: [],
+    missing_information: [], clarification_question: null, reason: 'Не удалось подтвердить ответ по источникам.',
+  } }))
+  await page.goto('/')
+  await submit(page)
+  await expect(page.getByRole('article')).toContainText('Не удалось подтвердить ответ по источникам.')
+  await expect(page.getByRole('button', { name: 'Повторить вопрос' })).toBeVisible()
+  await expect(page.locator('.sources')).toHaveCount(0)
+})

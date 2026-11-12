@@ -1,6 +1,8 @@
 import type { Answer, Query } from '../../shared/contracts'
 import { scenarios } from '../../mocks/catalog'
 import { apiMode, fixtureMode } from '../../shared/api/config'
+import { parseAnswer } from '../../shared/api/answer'
+import { CHAT_TIMEOUT_MS, postQuestion, withRequestScope } from '../../shared/api/http'
 import { loadAnswerSources } from '../../shared/api/sources'
 
 export { fixtureMode } from '../../shared/api/config'
@@ -18,34 +20,15 @@ export function technicalError(query: Query): Answer {
   }
 }
 
-export function createChatApi(): ChatApi {
+export function createChatApi(options: { timeoutMs?: number } = {}): ChatApi {
   return {
     async answer(query, scenarioName, signal) {
       if (apiMode === 'live') {
-        const response = await fetch('/api/questions', {
-          method: 'POST', headers: { 'Content-Type': 'application/json' },
-          body: JSON.stringify(query), signal,
+        return withRequestScope(signal, options.timeoutMs ?? CHAT_TIMEOUT_MS, async scopedSignal => {
+          const answer = await postQuestion(query, scopedSignal)
+          await loadAnswerSources(answer, scopedSignal)
+          return answer
         })
-        if (!response.ok) throw new Error('Answer service unavailable')
-        const answer = await response.json() as Answer
-        const statuses = ['answered', 'partial', 'clarification', 'insufficient_evidence',
-          'refused_illegal', 'out_of_scope', 'technical_error']
-        if (answer.request_id !== query.request_id || !statuses.includes(answer.status)
-          || typeof answer.answer_text !== 'string' || !answer.answer_text.trim()
-          || !Array.isArray(answer.claims) || !Array.isArray(answer.sources)
-          || !Array.isArray(answer.missing_information)) throw new Error('Invalid answer')
-        if (Array.from(answer.answer_text).length > 10_000
-          || answer.missing_information.some(item => typeof item !== 'string')
-          || !(answer.reason === null || typeof answer.reason === 'string')
-          || !(answer.clarification_question === null || typeof answer.clarification_question === 'string')
-          || answer.sources.some(source => typeof source.document_id !== 'string'
-            || typeof source.passage_id !== 'string' || typeof source.quote !== 'string')
-          || answer.claims.some(claim => typeof claim.text !== 'string' || !Array.isArray(claim.passage_ids)
-            || claim.passage_ids.some(pid => !answer.sources.some(source => source.passage_id === pid)))) {
-          throw new Error('Invalid answer fields')
-        }
-        await loadAnswerSources(answer, signal)
-        return answer
       }
       if (!fixtureMode) throw new Error('Live API is not configured')
       const scenario = scenarios.find(item => item.name === scenarioName)
@@ -62,7 +45,7 @@ export function createChatApi(): ChatApi {
         if (signal.aborted) abort()
         else signal.addEventListener('abort', abort, { once: true })
       })
-      return { ...structuredClone(scenario.answer), request_id: query.request_id }
+      return parseAnswer({ ...structuredClone(scenario.answer), request_id: query.request_id }, query.request_id)
     },
   }
 }
