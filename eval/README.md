@@ -1,5 +1,12 @@
 # Начальный набор юридических проверок: D1-E2
 
+## Embeddings D3-B2
+
+[embeddings-d3-b2.json](reports/embeddings-d3-b2.json) проверяет порции,
+соответствие passage ID и повторное использование индекса на MockTransport.
+Координаты синтетические; доступ к BAAI/bge-m3 не подтверждён, BM25 остаётся
+рабочим режимом. [Воспроизведение и ограничения](../docs/embeddings.md).
+
 ## Технический отчёт D3-A3
 
 [observability-d3-a3.json](reports/observability-d3-a3.json) — пример batch с

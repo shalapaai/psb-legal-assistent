@@ -40,14 +40,16 @@ class RetrievalEngine:
     """One reusable BM25 index and the same selected-context answer boundary."""
 
     def __init__(self, documents: Sequence[Document], passages: Sequence[Passage],
-                 client: Completer, *, top_k: int = 4):
-        from legal_search import SearchIndex, tokenize
+                 client: Completer, *, top_k: int = 4, embedding_client=None, embedding_deadline=None):
+        from legal_search import EmbeddingSearchIndex, SearchIndex, tokenize
         from legal_timeline import build_timeline
         from legal_retrieval import LongArticleIndex
 
         if type(top_k) is not int or top_k <= 0:
             raise ValueError('top_k должен быть положительным целым')
-        self._index = SearchIndex(documents, passages)
+        self._embedding_search = embedding_client is not None
+        self._index = (SearchIndex(documents, passages) if embedding_client is None else
+                       EmbeddingSearchIndex(documents, passages, embedding_client, deadline=embedding_deadline))
         self._long_articles = LongArticleIndex(documents, passages)
         laws = [d for d in documents if d.kind is DocumentKind.LAW]
         self._law_index = SearchIndex(laws, [p for p in passages
@@ -92,7 +94,8 @@ class RetrievalEngine:
         effective = replace(query, document_ids=scoped_ids) if identity.status == 'exact' else query
         search_text = retrieval_text(query)
         limit = self._passage_count if effective.document_ids else self._top_k
-        hits = self._index.search(search_text, top_k=limit)
+        hits = (self._index.search(search_text, top_k=limit, deadline=deadline) if self._embedding_search
+                else self._index.search(search_text, top_k=limit))
         if effective.document_ids:
             hits = tuple(hit for hit in hits if hit.document_id in effective.document_ids)[:self._top_k]
         from legal_search import document_numbers

@@ -1,4 +1,4 @@
-"""Reusable offline BM25 index over the shared Document/Passage contracts."""
+"""Reusable BM25 baseline and explicitly enabled vector-candidate experiment."""
 
 import argparse
 from collections import Counter, defaultdict
@@ -103,6 +103,35 @@ class SearchIndex:
         ordered = sorted(candidates, key=lambda pid: (pid not in exact, -scores[pid], pid))
         return tuple(SearchHit(pid, self._passages[pid].document_id, scores[pid], pid in exact)
                      for pid in ordered[:top_k])
+
+
+class EmbeddingSearchIndex:
+    """Explicit vector-candidate experiment with exact BM25 fallback; no fusion."""
+
+    def __init__(self, documents, passages, client, **limits):
+        from legal_embeddings import EmbeddingIndex
+
+        documents, passages = tuple(documents), tuple(passages)
+        self.baseline = SearchIndex(documents, passages)
+        self.embeddings = EmbeddingIndex(documents, passages, client, **limits)
+
+    def passage(self, passage_id):
+        return self.baseline.passage(passage_id)
+
+    def document(self, document_id):
+        return self.baseline.document(document_id)
+
+    def search(self, query, *, top_k=4, deadline=None):
+        # Validate input in the same way even if the optional API is unavailable.
+        baseline = self.baseline.search(query, top_k=top_k)
+        hits = self.embeddings.search(query, top_k=top_k, deadline=deadline)
+        if hits is None:
+            return baseline
+        numbers = document_numbers(query)
+        return tuple(SearchHit(pid, self.passage(pid).document_id, score,
+                     bool(numbers & document_numbers(self.document(self.passage(pid).document_id).title
+                                                     + ' ' + self.document(self.passage(pid).document_id).source_name)))
+                     for pid, score in hits)
 
 
 def main(argv: list[str] | None = None) -> int:
