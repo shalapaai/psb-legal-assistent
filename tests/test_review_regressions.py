@@ -130,7 +130,7 @@ class ReviewRegressionTests(unittest.TestCase):
             answer = generate_answer(Query('1', 'Срок?'), self.documents, (passage,),
                                      SimpleNamespace(complete=complete), deadline=12345)
             self.assertEqual(answer.status.value, 'technical_error')
-            self.assertEqual(calls, [12345, 12345])
+            self.assertEqual(calls, [12345] * (3 if check == {'supported': [False]} else 2))
 
     def test_empty_context_still_classifies_out_of_scope_request(self):
         calls = []

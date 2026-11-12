@@ -148,8 +148,8 @@ def validate_durations(answer: Answer) -> None:
 
 
 
-def validate_verification(text: str, claim_count: int) -> None:
-    """Fail closed on checker disagreement, duplicate keys or partial results."""
+def verification_flags(text: str, claim_count: int) -> tuple[bool, ...]:
+    """Read a complete, strictly boolean verdict; false is not a protocol error."""
     try:
         if not isinstance(text, str) or len(text) > MAX_DRAFT_CHARS:
             raise ValueError()
@@ -157,7 +157,14 @@ def validate_verification(text: str, claim_count: int) -> None:
         if (not isinstance(checked, dict) or set(checked) != {'supported'}
                 or not isinstance(checked['supported'], list)
                 or len(checked['supported']) != claim_count
-                or any(flag is not True for flag in checked['supported'])):
+                or any(type(flag) is not bool for flag in checked['supported'])):
             raise ValueError()
+        return tuple(checked['supported'])
     except (ValueError, TypeError, RecursionError):
         raise ValidationError('Не удалось подтвердить выводы по источникам.') from None
+
+
+def validate_verification(text: str, claim_count: int) -> None:
+    """Fail closed on checker disagreement, duplicate keys or partial results."""
+    if not all(verification_flags(text, claim_count)):
+        raise ValidationError('Не удалось подтвердить выводы по источникам.')

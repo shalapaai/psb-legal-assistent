@@ -6,6 +6,7 @@ from collections.abc import Sequence
 
 from legal_contracts import Document, DocumentKind, MessageRole, Query
 from legal_search import document_numbers
+from legal_history import refers_to_previous
 
 _PARTY = re.compile(r'\b(?:ООО|ПАО|АО|ОАО|ЗАО)\s*[«"“]([^»"”]+)[»"”]', re.I)
 _DASHES = str.maketrans({c: '-' for c in '‐‑‒–—−'})
@@ -52,13 +53,42 @@ class DocumentIdentityIndex:
                 continue
             preamble = re.split(r'(?m)^\s*1[.)]\s', document.text, maxsplit=1)[0]
             names = tuple(dict.fromkeys(_PARTY.findall(preamble)))
+            identity_text = header + ' ' + document.source_name
+            numbers = document_numbers(identity_text)
+            if not numbers:
+                short = re.findall(
+                    r'(?<!\w)([а-яa-z]{1,8})\s*-\s*(\d{1,6})(?!\d|\s*[/\-]\s*\d{4})',
+                    identity_text.casefold().translate(_DASHES).replace('_', ' '))
+                numbers = frozenset(f'{prefix}-{number}' for prefix, number in short)
             identities.append(ContractIdentity(document.document_id,
-                document_numbers(header + ' ' + document.source_name), names, document.title))
+                numbers, names, document.title))
         self.identities = tuple(sorted(identities, key=lambda item: item.document_id))
 
     def resolve(self, text: str, allowed_ids: tuple[str, ...] = ()) -> IdentityMatch:
         identities = self.identities
         numbers = document_numbers(text)
+        short = re.findall(
+            r'(?<!\w)([а-яa-z]{1,8})\s*-\s*(\d{1,6})(?!\d|\s*[/\-]\s*\d{4})',
+            text.casefold().translate(_DASHES))
+        for prefix, number in short:
+            key = f'{prefix}-{number}/'
+            matches = tuple(i for i in identities if any(
+                n == key[:-1] or n.startswith(key) for n in i.numbers))
+            if allowed_ids and matches:
+                allowed_numbers = set().union(*(document_numbers(d.title + ' ' + d.source_name)
+                    for d in self._documents if d.document_id in allowed_ids))
+                scoped = tuple(i for i in matches if i.document_id in allowed_ids
+                               or i.numbers & allowed_numbers)
+                if not scoped:
+                    return IdentityMatch('conflict', candidates=matches)
+                matches = scoped
+            specified = tuple(i for i in matches if i.numbers & numbers)
+            if specified:
+                matches = specified
+            if len(matches) > 1:
+                return IdentityMatch('ambiguous', candidates=matches)
+            if matches:
+                numbers |= matches[0].numbers
         words = _words(text)
         counterparties = {i.party_names[0] for i in identities if i.party_names}
         exact_names = {name for identity in identities for name in identity.party_names
@@ -83,7 +113,9 @@ class DocumentIdentityIndex:
             partial = tuple(i for i in partial if i.document_id in eligible)
         if numbered:
             chosen = numbered
-        elif numbers and re.search(r'договор', text, re.I) and not numbered:
+        elif (numbers or (short and re.search(
+                r'\bдоговор\w*\s*(?:№\s*)?[а-яa-z]{1,8}\s*-\s*\d+',
+                text.casefold().translate(_DASHES)))) and re.search(r'договор', text, re.I) and not numbered:
             return IdentityMatch('unknown_number')
         elif exact:
             chosen = exact
@@ -106,11 +138,11 @@ class DocumentIdentityIndex:
 
     def resolve_query(self, query: Query) -> IdentityMatch:
         result = self.resolve(query.question, query.document_ids)
-        if result.status != 'unmatched':
+        if result.status != 'unmatched' or not refers_to_previous(query.question):
             return result
         for message in reversed(query.history):
             if message.role is MessageRole.USER:
                 result = self.resolve(message.content, query.document_ids)
-                if result.status != 'unmatched':
+                if result.status != 'unmatched' or not refers_to_previous(message.content):
                     return result
         return result
