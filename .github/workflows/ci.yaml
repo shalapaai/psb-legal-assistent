@@ -66,6 +66,26 @@ jobs:
         run: npx playwright install --with-deps chromium
       - name: Проверить чат в браузере
         run: npm test
+      - uses: actions/setup-python@v7
+        with:
+          python-version: '3.12'
+      - name: Установить зависимости общего движка для браузерного сценария
+        working-directory: .
+        run: |
+          python -m venv .venv
+          .venv/bin/python -m pip install -r requirements-dev.txt
+      - name: Пройти desktop/mobile через настоящий API и движок с тестовой LLM
+        run: npm run test:stack
+      - name: Сохранить свидетельства браузерного сценария
+        if: always()
+        uses: actions/upload-artifact@v7
+        with:
+          name: web-demo-synthetic-${{ github.sha }}
+          path: |
+            artifacts/frontend/d2-d3-*.png
+            frontend/test-results/
+            frontend/test-results-stack/
+          if-no-files-found: warn
 
   web-stack:
     runs-on: ubuntu-latest
