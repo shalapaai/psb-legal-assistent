@@ -23,6 +23,11 @@ _VALUE = r"(?P<date>" + _DATE + ")"
 _FLAGS = re.I | re.M
 
 
+def _matching_text(text: str) -> str:
+    """One-codepoint substitutions for matching only; offsets remain original."""
+    return text.replace("\xa0", " ").replace("\u202f", " ")
+
+
 @dataclass(frozen=True, slots=True)
 class TemporalRelation(Contract):
     """Directed source -> target relation with an exact span in the source text."""
@@ -75,42 +80,45 @@ def _header(document: Document) -> str:
     for line in _lines(document)[:8]:
         if re.match(r"\s*\d+\.\s", line[0]):
             break
-        lines.append(line[0])
+        lines.append(_matching_text(line[0]))
     return "\n".join(lines)
 
 
 def _metadata(document: Document) -> Document:
     header = _header(document)
+    text = _matching_text(document.text)
     snapshot = _date_in(r"^[ \t]*Дата выгрузки:\s*" + _VALUE, header)
     if document.kind == DocumentKind.LAW:
         return replace(document, snapshot_date=snapshot)
 
     signed = _one_date(
-        _dates_in(r"^[^\r\n]*[—–]\s*" + _VALUE + r"\s*(?:г\.)?\s*$", header)
+        _dates_in(r"^[^\r\n—–]*\bг\.[^\r\n—–]+[—–]\s*" + _VALUE
+                  + r"\s*(?:г\.)?\s*$", header)
         | _dates_in(r"^[ \t]*(?:Исх\.|СЛУЖЕБНАЯ ЗАПИСКА)[^\r\n]*?\bот\s+" + _VALUE,
                     header)
     )
-    edition = _date_in(r"^[ \t]*Редакция от\s+" + _VALUE, header)
+    edition = _date_in(r"^[ \t]*Редакция от\s+" + _VALUE
+                       + r"(?=[ \t]*(?:$|\.(?:[ \t]|$)))", header)
     effective_dates = _dates_in(
         r"(?:^|\.\s+)(?:Действует|Вступает в силу) с\s+" + _VALUE, header,
     )
     signing_effect = re.search(
         r"^[ \t]*(?:\d+\.\d+\.\s*)?(?:Договор|Настоящее дополнительное соглашение)"
-        r" вступает в силу с даты подписания\b", document.text, _FLAGS,
+        r" вступает в силу с даты подписания\b", text, _FLAGS,
     )
     if signing_effect:
         effective_dates.add(signed)
     if re.search(r"^[ \t]*Исх\.", header, _FLAGS):
         effective_dates.update(_dates_in(
             r"^[ \t]*С\s+" + _VALUE + r"\s+г\.\s+до подписания любого договора\b",
-            document.text,
+            text,
         ))
     effective = _one_date(effective_dates)
     expires = _date_in(r"^[ \t]*РЕДАКЦИЯ УТРАТИЛА СИЛУ с\s+" + _VALUE, header)
     conditions = tuple(line[0] for line in _lines(document) if re.search(
         r"\bприменяется\b|\bдо подписания любого договора\b|"
         r"\bДоговор (?:действует до|заключ[её]н на неопредел[её]нный срок|"
-        r"вступает в силу с даты подписания и действует до)\b", line[0], re.I,
+        r"вступает в силу с даты подписания и действует до)\b", _matching_text(line[0]), re.I,
     ))
     if effective and expires and expires <= effective:
         effective = expires = None
@@ -148,9 +156,10 @@ def _relations(documents: tuple[Document, ...]) -> tuple[TemporalRelation, ...]:
         if source.kind != DocumentKind.COMPANY:
             continue
         header = _header(source)
+        text = _matching_text(source.text)
         if re.match(r"\s*ДОПОЛНИТЕЛЬНОЕ СОГЛАШЕНИЕ\b", header, re.I):
-            reference = re.search(r"^к договору[^\r\n]+", source.text, _FLAGS)
-            change = re.search(r"^Изложить пункт ([\d.]+) договора[^\r\n]*", source.text, _FLAGS)
+            reference = re.search(r"^к договору[^\r\n]+", text, _FLAGS)
+            change = re.search(r"^Изложить пункт ([\d.]+) договора[^\r\n]*", text, _FLAGS)
             if reference and change:
                 numbers = document_numbers(reference[0])
                 targets = [d for d in documents if d.kind == DocumentKind.COMPANY
@@ -162,8 +171,9 @@ def _relations(documents: tuple[Document, ...]) -> tuple[TemporalRelation, ...]:
                     result.append(link)
         family = _regulation_name(source)
         for line in _lines(source):
-            replaced = re.search(r"Редакция от\s+" + _VALUE + r"\s+утрачивает силу", line[0], re.I)
-            if family and replaced and line[0] in header.splitlines():
+            matching_line = _matching_text(line[0])
+            replaced = re.search(r"Редакция от\s+" + _VALUE + r"\s+утрачивает силу", matching_line, re.I)
+            if family and replaced and matching_line in header.splitlines():
                 old_date = _parse_date(replaced["date"])
                 label = f"Редакция от {old_date:%d.%m.%Y}" if old_date else None
                 targets = [d for d in documents if label and d.version_label == label
@@ -174,7 +184,7 @@ def _relations(documents: tuple[Document, ...]) -> tuple[TemporalRelation, ...]:
             supplement = re.search(
                 r"в дополнение к порядку, установленному п\.\s*(?P<locator>[\d.]+)"
                 r"\s+Регламента\s+(?P<name>.+?)\s+\(ред\. от\s+" + _VALUE + r"\)",
-                line[0], re.I,
+                matching_line, re.I,
             )
             if supplement:
                 edition = _parse_date(supplement["date"])
