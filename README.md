@@ -16,6 +16,7 @@ Python-ядро и одинаковые контракты. Готовы кар�
 - [Настройки, прокси и ограничения доступа](docs/proxy.md).
 - [Проверка доступа к API и внешние блокеры D3-A1](docs/api-connection.md).
 - [Технический отчёт batch: время, вызовы, usage и версии D3-A3](docs/observability.md).
+- [Эксперимент embeddings и сохранение BM25 D3-B2](docs/embeddings.md).
 - [Запуск batch и формат CSV](docs/batch.md).
 - [Сборка ZIP и CI](docs/submission.md).
 - [BM25-поиск и оценка baseline](docs/search.md).
