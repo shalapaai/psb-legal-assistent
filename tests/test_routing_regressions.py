@@ -5,6 +5,7 @@ from pathlib import Path
 import unittest
 
 from legal_entities import DocumentIdentityIndex
+from legal_contracts import Document, DocumentKind
 from legal_history import refers_to_previous
 from legal_loader import load_corpus
 
@@ -20,6 +21,29 @@ class RoutingBoundaryTests(unittest.TestCase):
         result = self.index.resolve('Условия договора П-17?')
         self.assertEqual(result.status, 'exact')
         self.assertIn(self.original.document_id, result.document_ids)
+
+    def test_corpus_contract_without_year_is_not_unknown(self):
+        document = Document('yearless', 'Договор С-01', 'документы компании__Договор С-01.txt',
+                            'Договор С-01\n1. Оплата за 10 дней.', DocumentKind.COMPANY)
+        index = DocumentIdentityIndex((document,))
+        result = index.resolve('Срок оплаты по договору С-01?')
+        self.assertEqual(result.status, 'exact')
+        self.assertEqual(result.document_ids, ('yearless',))
+        self.assertEqual(index.resolve('Договор С-02?').status, 'unknown_number')
+
+    def test_yearless_number_does_not_invent_a_missing_year(self):
+        document = Document('yearless', 'Договор С-01', 'документы компании__Договор С-01.txt',
+                            'Договор С-01\n1. Условия.', DocumentKind.COMPANY)
+        index = DocumentIdentityIndex((document,))
+        self.assertEqual(index.resolve('Договор С-01/2025?').status, 'unknown_number')
+
+    def test_duplicate_yearless_contract_numbers_require_clarification(self):
+        document = Document('yearless', 'Договор С-01', 'документы компании__Договор С-01.txt',
+                            'Договор С-01\n1. Условия.', DocumentKind.COMPANY)
+        other = replace(document, document_id='other', source_name='документы компании__Другой С-01.txt')
+        index = DocumentIdentityIndex((document, other))
+        self.assertEqual(index.resolve('Договор С-01?').status, 'ambiguous')
+        self.assertEqual(index.resolve('Договор С-01?', ('other',)).document_ids, ('other',))
 
     def test_short_number_in_comparison_keeps_both_contracts(self):
         result = self.index.resolve('Сравни ПТ-05/2023 и П-17.')

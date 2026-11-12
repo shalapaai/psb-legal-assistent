@@ -53,8 +53,15 @@ class DocumentIdentityIndex:
                 continue
             preamble = re.split(r'(?m)^\s*1[.)]\s', document.text, maxsplit=1)[0]
             names = tuple(dict.fromkeys(_PARTY.findall(preamble)))
+            identity_text = header + ' ' + document.source_name
+            numbers = document_numbers(identity_text)
+            if not numbers:
+                short = re.findall(
+                    r'(?<!\w)([а-яa-z]{1,8})\s*-\s*(\d{1,6})(?!\d|\s*[/\-]\s*\d{4})',
+                    identity_text.casefold().translate(_DASHES).replace('_', ' '))
+                numbers = frozenset(f'{prefix}-{number}' for prefix, number in short)
             identities.append(ContractIdentity(document.document_id,
-                document_numbers(header + ' ' + document.source_name), names, document.title))
+                numbers, names, document.title))
         self.identities = tuple(sorted(identities, key=lambda item: item.document_id))
 
     def resolve(self, text: str, allowed_ids: tuple[str, ...] = ()) -> IdentityMatch:
@@ -65,7 +72,8 @@ class DocumentIdentityIndex:
             text.casefold().translate(_DASHES))
         for prefix, number in short:
             key = f'{prefix}-{number}/'
-            matches = tuple(i for i in identities if any(n.startswith(key) for n in i.numbers))
+            matches = tuple(i for i in identities if any(
+                n == key[:-1] or n.startswith(key) for n in i.numbers))
             if allowed_ids and matches:
                 allowed_numbers = set().union(*(document_numbers(d.title + ' ' + d.source_name)
                     for d in self._documents if d.document_id in allowed_ids))
