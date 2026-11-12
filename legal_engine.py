@@ -26,13 +26,14 @@ def answer(
     query: Query, *, client: Completer | None = None,
     documents: Mapping[str, Document] | None = None,
     passages: Sequence[Passage] | None = None, deadline: float | None = None,
+    context_notes: Mapping | None = None,
 ) -> Answer:
     """Single boundary for batch/web, with explicitly selected context and client."""
     if not isinstance(query, Query):
         raise TypeError("Ожидается Query")
     if client is None or documents is None or passages is None:
         raise EngineNotConfigured("Передайте клиент и отобранный контекст; автоматический поиск ещё не подключён")
-    return generate_answer(query, documents, passages, client, deadline=deadline)
+    return generate_answer(query, documents, passages, client, deadline=deadline, context_notes=context_notes)
 
 
 class RetrievalEngine:
@@ -42,10 +43,12 @@ class RetrievalEngine:
                  client: Completer, *, top_k: int = 4):
         from legal_search import SearchIndex, tokenize
         from legal_timeline import build_timeline
+        from legal_retrieval import LongArticleIndex
 
         if type(top_k) is not int or top_k <= 0:
             raise ValueError('top_k должен быть положительным целым')
         self._index = SearchIndex(documents, passages)
+        self._long_articles = LongArticleIndex(documents, passages)
         laws = [d for d in documents if d.kind is DocumentKind.LAW]
         self._law_index = SearchIndex(laws, [p for p in passages
                                             if p.document_id in {d.document_id for d in laws}])
@@ -132,5 +135,6 @@ class RetrievalEngine:
                 selected.append(passage)
                 used.add(passage.passage_id)
                 size += len(passage.text)
-        selected = tuple(selected)
-        return answer(query, client=self._client, documents=self._documents, passages=selected, deadline=deadline)
+        selected, notes = self._long_articles.expand(tuple(selected), query.question)
+        return answer(query, client=self._client, documents=self._documents, passages=selected,
+                      deadline=deadline, context_notes=notes)
