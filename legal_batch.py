@@ -106,7 +106,7 @@ def _pending_row(query: Query) -> dict[str, str]:
             'answer': 'Технический результат: обработка запроса ещё не завершена.'}
 
 
-def _batch_worker(queries, data_dir, deadline, connection):
+def _batch_worker(queries, data_dir, deadline, connection, observe=False):
     """Child owns the HTTP client; the supervisor can terminate stalled I/O."""
     import time
     from legal_chunks import chunk_documents
@@ -115,22 +115,54 @@ def _batch_worker(queries, data_dir, deadline, connection):
     from legal_engine import RetrievalEngine
     from legal_loader import load_corpus
 
+    request_id = None
+
+    def emit(event):
+        if observe:
+            try:
+                connection.send(('telemetry', event | {'request_id': request_id}))
+            except (OSError, EOFError):
+                pass
+
+    def stage(name, started):
+        emit({'kind': 'stage', 'name': name, 'seconds': time.monotonic() - started})
+
     try:
         settings = Settings.from_env()
+        started = time.monotonic()
         corpus = load_corpus(data_dir)
+        stage('load_corpus', started)
+        started = time.monotonic()
         passages = chunk_documents(corpus.documents)
-        with ProxyClient(settings) as client:
+        stage('chunk', started)
+        options = {'observer': emit} if observe else {}
+        with ProxyClient(settings, **options) as raw_client:
+            client = raw_client
+            if observe:
+                from legal_observability import ObservedClient, configuration_fingerprint, corpus_fingerprint
+                client = ObservedClient(raw_client, emit)
+                emit({'kind': 'prepared', 'corpus_sha256': corpus_fingerprint(corpus),
+                      'configuration_sha256': configuration_fingerprint(settings),
+                      'documents': len(corpus.documents), 'passages': len(passages)})
+            started = time.monotonic()
             engine = RetrievalEngine(corpus.documents, passages, client, top_k=settings.top_k)
+            stage('index', started)
             for index, query in enumerate(queries):
                 if time.monotonic() >= deadline:
                     break
+                request_id = query.request_id
+                started = time.monotonic()
+                emit({'kind': 'request_start'})
+                status = 'technical_error'
                 try:
                     result = engine.answer(query, deadline=deadline)
                     if result.request_id != query.request_id:
                         raise ValueError()
                     row = result.to_submission_row()
+                    status = result.status.value
                 except Exception:
                     row = _timeout_row(query) if time.monotonic() >= deadline else _technical_row(query)
+                emit({'kind': 'request_done', 'seconds': time.monotonic() - started, 'status': status})
                 connection.send(('row', index, row))
         connection.send(('done',))
     except Exception:
@@ -139,33 +171,42 @@ def _batch_worker(queries, data_dir, deadline, connection):
         connection.close()
 
 
-def run_batch(data_dir: Path | str, output: Path | str = 'submission.csv', *,
-              timeout_seconds: float = DEFAULT_BATCH_TIMEOUT_SECONDS) -> int:
+def _run_batch(data_dir, output, *, timeout_seconds, report, started_at) -> int:
     """Supervised wall-clock budget, with a full atomic CSV after each result.
 
     Default reserves 30 seconds of the platform's 1200 for finalization. The
     child is terminated on budget expiry, including stalled reads/initialization.
     """
-    import math
     import multiprocessing
     import time
 
-    if (isinstance(timeout_seconds, bool) or not isinstance(timeout_seconds, (int, float))
-            or not math.isfinite(timeout_seconds) or not 0 < timeout_seconds <= DEFAULT_BATCH_TIMEOUT_SECONDS):
-        raise BatchError('Бюджет batch должен быть от 0 до 1170 секунд')
-    deadline = time.monotonic() + timeout_seconds
+    deadline = started_at + timeout_seconds
+    started = time.monotonic()
     queries = read_queries(Path(data_dir) / 'questions.csv')
+    if report:
+        report.queries(queries)
+        report.stage('read_queries', time.monotonic() - started)
+
+    def save_csv(current):
+        started = time.monotonic()
+        write_submission(queries, current, output)
+        if report:
+            report.stage('csv_write', time.monotonic() - started)
+            report.save()
+
     rows = [_pending_row(query) for query in queries]
-    write_submission(queries, rows, output)
+    save_csv(rows)
     if not queries:
         return 0
     if time.monotonic() >= deadline:
-        write_submission(queries, [_timeout_row(query) for query in queries], output)
+        save_csv([_timeout_row(query) for query in queries])
+        if report:
+            report.outcome = 'deadline_exceeded'
         return len(rows)
     context = multiprocessing.get_context('spawn')
     receiver, sender = context.Pipe(duplex=False)
-    worker = context.Process(target=_batch_worker,
-                             args=(queries, data_dir, deadline, sender), daemon=True)
+    arguments = (queries, data_dir, deadline, sender) + ((True,) if report else ())
+    worker = context.Process(target=_batch_worker, args=arguments, daemon=True)
     started = False
     completed = set()
     done = False
@@ -189,10 +230,16 @@ def run_batch(data_dir: Path | str, output: Path | str = 'submission.csv', *,
             if message[0] == 'done':
                 done = True
                 break
+            if message[0] == 'telemetry':
+                if report:
+                    report.event(message[1])
+                continue
             _, index, row = message
             rows[index] = row
-            write_submission(queries, rows, output)
+            save_csv(rows)
             completed.add(index)
+            if report:
+                report.checkpoint(index)
     finally:
         expired = time.monotonic() >= deadline
         receiver.close()
@@ -209,7 +256,41 @@ def run_batch(data_dir: Path | str, output: Path | str = 'submission.csv', *,
     for index, query in enumerate(queries):
         if index not in completed:
             rows[index] = _timeout_row(query) if expired and not failed else _technical_row(query)
-    write_submission(queries, rows, output)
+    save_csv(rows)
+    if report:
+        report.outcome = 'deadline_exceeded' if expired else 'completed'
     if failed or (not expired and (not done or len(completed) != len(queries))):
         raise BatchError('Рабочий процесс batch завершился с техническим сбоем; полный CSV сохранён')
     return len(rows)
+
+
+def run_batch(data_dir: Path | str, output: Path | str = 'submission.csv', *,
+              timeout_seconds: float = DEFAULT_BATCH_TIMEOUT_SECONDS,
+              report_path: Path | str | None = None, run_mode: str = 'unverified',
+              revision: str | None = None) -> int:
+    """Run batch with optional separate, checkpointed, text-free telemetry."""
+    import sys
+    import time
+    import math
+
+    if (isinstance(timeout_seconds, bool) or not isinstance(timeout_seconds, (int, float))
+            or not math.isfinite(timeout_seconds) or not 0 < timeout_seconds <= DEFAULT_BATCH_TIMEOUT_SECONDS):
+        raise BatchError('Бюджет batch должен быть от 0 до 1170 секунд')
+    started = time.monotonic()
+    report = None
+    if report_path is not None:
+        from legal_observability import RunReport
+        report = RunReport(report_path, output=output, mode=run_mode, revision=revision,
+                           started=started, timeout_seconds=timeout_seconds)
+    try:
+        return _run_batch(data_dir, output, timeout_seconds=timeout_seconds,
+                          report=report, started_at=started)
+    except BaseException:
+        if report:
+            report.outcome = 'technical_error'
+        raise
+    finally:
+        if report:
+            report.finish(report.outcome)
+            if not report.saved:
+                print('Технический отчёт недоступен; проверьте отдельный путь JSON.', file=sys.stderr)

@@ -86,10 +86,12 @@ class ProxyClient:
         self, settings: Settings, *, transport: httpx.BaseTransport | None = None,
         clock: Callable[[], float] = time.monotonic,
         sleep: Callable[[float], None] = time.sleep,
+        observer: Callable[[dict], None] | None = None,
     ):
         self.settings = settings
         self._clock = clock
         self._sleep = sleep
+        self._observer = observer
         self._slots = BoundedSemaphore(settings.max_workers)
         self._http = httpx.Client(
             transport=transport, trust_env=False, follow_redirects=False,
@@ -102,6 +104,13 @@ class ProxyClient:
 
     def close(self) -> None:
         self._http.close()
+
+    def _emit(self, event):
+        if self._observer is not None:
+            try:
+                self._observer(event)
+            except Exception:
+                pass  # Diagnostics must not change model/CSV behavior.
 
     def __enter__(self) -> "ProxyClient":
         return self
@@ -143,16 +152,21 @@ class ProxyClient:
                 if remaining <= 0:
                     raise DeadlineExceeded("Исчерпан бюджет времени обращения к прокси")
                 timeout = min(self.settings.timeout_seconds, remaining)
+                attempt_started = self._clock()
+                self._emit({'kind': 'http_start'})
                 try:
-                    response = self._http.post(
-                        self.settings.base_url + route,
-                        headers={"Authorization": "Bearer " + self.settings.api_key},
-                        json=payload,
-                        timeout=httpx.Timeout(
-                            timeout, connect=min(self.settings.connect_timeout_seconds, timeout)
-                        ),
-                        follow_redirects=False,
-                    )
+                    try:
+                        response = self._http.post(
+                            self.settings.base_url + route,
+                            headers={"Authorization": "Bearer " + self.settings.api_key},
+                            json=payload,
+                            timeout=httpx.Timeout(
+                                timeout, connect=min(self.settings.connect_timeout_seconds, timeout)
+                            ),
+                            follow_redirects=False,
+                        )
+                    finally:
+                        self._emit({'kind': 'http_end', 'seconds': self._clock() - attempt_started})
                 except httpx.TransportError:
                     # Never propagate provider/transport text or its request object.
                     last_error = RequestError(retryable=True)

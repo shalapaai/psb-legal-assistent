@@ -109,7 +109,8 @@ class BatchDeadlineTests(unittest.TestCase):
                'LLM_TIMEOUT_SECONDS': '30', 'LLM_MAX_RETRIES': '0'}
         start = time.monotonic()
         process = subprocess.Popen([sys.executable, str(ROOT / 'solution.py'),
-                                    '--timeout-seconds', '6'], cwd=self.root, env=env,
+                                    '--timeout-seconds', '6', '--report', str(self.root / 'run.json'),
+                                    '--run-mode', 'synthetic'], cwd=self.root, env=env,
                                    stdout=subprocess.PIPE, stderr=subprocess.PIPE,
                                    text=True, start_new_session=os.name == 'posix')
         try:
@@ -129,6 +130,14 @@ class BatchDeadlineTests(unittest.TestCase):
             self.assertTrue(all(0 < len(r['answer']) <= 10_000 for r in final))
             self.assertEqual(calls, ['ready', 'ready', 'slow'])
             self.assertNotIn(env['LLM_API_KEY'], stdout + stderr)
+            report = json.loads((self.root / 'run.json').read_text())
+            self.assertEqual(report['batch_status'], 'deadline_exceeded')
+            self.assertEqual([r['final_status'] for r in report['requests']],
+                             ['answered', 'deadline_exceeded', 'deadline_exceeded'])
+            self.assertEqual(report['totals']['calls_started'], 3)
+            self.assertEqual(report['totals']['calls_completed'], 2)
+            self.assertTrue(report['totals']['usage_is_partial'])
+            self.assertIsNone(report['cost_rub'])
         finally:
             if process.poll() is None:
                 if os.name == 'posix':

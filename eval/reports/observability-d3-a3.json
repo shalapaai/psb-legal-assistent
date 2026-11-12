@@ -1,0 +1,519 @@
+{
+  "schema_version": "1.0",
+  "mode": "synthetic",
+  "mode_source": "caller_declared",
+  "revision": "1ddb3a624c74276d9d1d22eef1d808641e0c1db2",
+  "revision_source": "caller_declared_not_git_verified",
+  "code_sha256": "b64856541a5e811c41263599c7af665c2831f4e3bba1f0df256ad5096b486db0",
+  "runtime_files_sha256": {
+    "legal_batch.py": "f22a0965ec61cb227fd6a0b7e1e3230e7bfe977639104bd3c6d667c37190d791",
+    "legal_chunks.py": "ba666a65ece1694279e22bb5d4344eb72965c60bad1a28e687e4d16482d08ed1",
+    "legal_client.py": "0eeb627e821002d87222746caf4adcf598c9bc05830f4a9317ddc621febd5036",
+    "legal_config.py": "9c81e5318c0c09c43c26dd2e97f5caf60cb92fe8bdc49e8c23c19674315b80df",
+    "legal_contracts.py": "cc629cc263b74f844601c2f938041b177a9dce2a179440fad92fd392e82752a0",
+    "legal_engine.py": "bce0a0e78596e213080365b77be17f6ad80000467b5b109e71d0d40c88b2594c",
+    "legal_entities.py": "eb8a53687a9fd0823b848806afe206f3feea714e014671c465ed38f48de475d2",
+    "legal_generation.py": "96fa2fbc77c40db278929a1962a5ea445129fbbbbd8ad09a97f5f2b2c0e73dd9",
+    "legal_history.py": "232876102f6923b1bf049290d99ec64380e765cd2b9de86f6dad3cf621db0856",
+    "legal_loader.py": "c35c36890210af09f1594295145fafe6d52d82be18e13f22ca1ef1599e093698",
+    "legal_observability.py": "1ea39871100cceeaf20f77e0bcd8bd722d8180e7040216a71b51885a22c3c680",
+    "legal_policy.py": "b2b7a265ba3a388a2d1f4bc2a6eb1b1323ab652dd13e4ea57536a25f359f7613",
+    "legal_render.py": "a60bb13c5dc3d645af7fd4620c6eb24739bc05f640b7e39452cf4339b44ed0e4",
+    "legal_retrieval.py": "d291a638b6ae7b7794c9310db246be8b56cf79a10e3683539f8898cddea84c2e",
+    "legal_search.py": "ea554eb873602e39f5ff374864cd6793d8a8c00bc5c457f4b0ea0b2f7b919cb7",
+    "legal_timeline.py": "ae67fbf72e156b55eb4752a208127cbb72cbcf9d82672ea28b93676b3d305e1a",
+    "legal_validate.py": "3c459fddded7a9ca19837d4a89417a6d3270013da5bd411921de9945c8080f27",
+    "solution.py": "9c9aace44a15adfacb810941eb64f7210d65946cc5b082296dc97aa2cd6573f7",
+    "requirements.txt": "6d2675938159cc3ff9b13ffdd8afd886060c87d3fd750fa87c281eee04a79e76"
+  },
+  "batch_parameters": {
+    "timeout_seconds": 60.0,
+    "finalization_reserve_seconds": 30
+  },
+  "runtime": {
+    "python": "3.12.15",
+    "packages": {
+      "httpx": "0.28.1",
+      "httpcore": "1.0.9",
+      "h11": "0.16.0",
+      "anyio": "4.16.0",
+      "certifi": "2026.10.23",
+      "idna": "3.20",
+      "typing_extensions": "4.16.0"
+    }
+  },
+  "prompt_sha256": {
+    "generation": "ad82b77f4beb7963a5454c3b918a7377a3ea22632d5e0c816cde4d7e4790c28d",
+    "verification": "44e6f609deeaf97eae0232cb6478127dc698f507af7a297a0cb932c58b2b443d",
+    "repair": "700fc177355e3b4227ae6c4e990be7c7aafe87a1b938afad7710bc68581538e2"
+  },
+  "corpus_sha256": "8c1ae12e16ac47d0005641a3a36e6ddb5c29f0f16528360cd27289a3aeacca34",
+  "configuration_sha256": "b7c8328fc38e467383008d4f5338f4905ba2c67bbfa55e2d7a9f7a4639fd54ac",
+  "started_at_utc": "2026-11-12T21:01:35.501995+00:00",
+  "batch_status": "completed",
+  "stages_seconds": {
+    "read_queries": 0.000552,
+    "csv_write": 0.008928,
+    "load_corpus": 0.021483,
+    "chunk": 0.027012,
+    "index": 0.510598,
+    "http_attempts": 0.084439,
+    "model_calls": 0.088145
+  },
+  "requests": [
+    {
+      "request_id": "1",
+      "final_status": "answered",
+      "engine_status": "answered",
+      "csv_checkpointed": true,
+      "answer_seconds": 0.017121,
+      "calls_started": 2,
+      "calls_completed": 2,
+      "calls_failed": 0,
+      "phases": {
+        "generation": 1,
+        "verification": 1,
+        "repair": 0
+      },
+      "http_attempts_started": 2,
+      "http_attempts_completed": 2,
+      "usage_reports": 2,
+      "missing_usage": 0,
+      "known_usage": {
+        "prompt_tokens": 20,
+        "completion_tokens": 10,
+        "total_tokens": 30
+      }
+    },
+    {
+      "request_id": "2",
+      "final_status": "answered",
+      "engine_status": "answered",
+      "csv_checkpointed": true,
+      "answer_seconds": 0.011697,
+      "calls_started": 2,
+      "calls_completed": 2,
+      "calls_failed": 0,
+      "phases": {
+        "generation": 1,
+        "verification": 1,
+        "repair": 0
+      },
+      "http_attempts_started": 2,
+      "http_attempts_completed": 2,
+      "usage_reports": 2,
+      "missing_usage": 0,
+      "known_usage": {
+        "prompt_tokens": 20,
+        "completion_tokens": 10,
+        "total_tokens": 30
+      }
+    },
+    {
+      "request_id": "3",
+      "final_status": "answered",
+      "engine_status": "answered",
+      "csv_checkpointed": true,
+      "answer_seconds": 0.008341,
+      "calls_started": 2,
+      "calls_completed": 2,
+      "calls_failed": 0,
+      "phases": {
+        "generation": 1,
+        "verification": 1,
+        "repair": 0
+      },
+      "http_attempts_started": 2,
+      "http_attempts_completed": 2,
+      "usage_reports": 2,
+      "missing_usage": 0,
+      "known_usage": {
+        "prompt_tokens": 20,
+        "completion_tokens": 10,
+        "total_tokens": 30
+      }
+    },
+    {
+      "request_id": "4",
+      "final_status": "answered",
+      "engine_status": "answered",
+      "csv_checkpointed": true,
+      "answer_seconds": 0.010647,
+      "calls_started": 2,
+      "calls_completed": 2,
+      "calls_failed": 0,
+      "phases": {
+        "generation": 1,
+        "verification": 1,
+        "repair": 0
+      },
+      "http_attempts_started": 2,
+      "http_attempts_completed": 2,
+      "usage_reports": 2,
+      "missing_usage": 0,
+      "known_usage": {
+        "prompt_tokens": 20,
+        "completion_tokens": 10,
+        "total_tokens": 30
+      }
+    },
+    {
+      "request_id": "5",
+      "final_status": "answered",
+      "engine_status": "answered",
+      "csv_checkpointed": true,
+      "answer_seconds": 0.018732,
+      "calls_started": 2,
+      "calls_completed": 2,
+      "calls_failed": 0,
+      "phases": {
+        "generation": 1,
+        "verification": 1,
+        "repair": 0
+      },
+      "http_attempts_started": 2,
+      "http_attempts_completed": 2,
+      "usage_reports": 2,
+      "missing_usage": 0,
+      "known_usage": {
+        "prompt_tokens": 20,
+        "completion_tokens": 10,
+        "total_tokens": 30
+      }
+    },
+    {
+      "request_id": "6",
+      "final_status": "answered",
+      "engine_status": "answered",
+      "csv_checkpointed": true,
+      "answer_seconds": 0.010733,
+      "calls_started": 2,
+      "calls_completed": 2,
+      "calls_failed": 0,
+      "phases": {
+        "generation": 1,
+        "verification": 1,
+        "repair": 0
+      },
+      "http_attempts_started": 2,
+      "http_attempts_completed": 2,
+      "usage_reports": 2,
+      "missing_usage": 0,
+      "known_usage": {
+        "prompt_tokens": 20,
+        "completion_tokens": 10,
+        "total_tokens": 30
+      }
+    },
+    {
+      "request_id": "7",
+      "final_status": "answered",
+      "engine_status": "answered",
+      "csv_checkpointed": true,
+      "answer_seconds": 0.011383,
+      "calls_started": 2,
+      "calls_completed": 2,
+      "calls_failed": 0,
+      "phases": {
+        "generation": 1,
+        "verification": 1,
+        "repair": 0
+      },
+      "http_attempts_started": 2,
+      "http_attempts_completed": 2,
+      "usage_reports": 2,
+      "missing_usage": 0,
+      "known_usage": {
+        "prompt_tokens": 20,
+        "completion_tokens": 10,
+        "total_tokens": 30
+      }
+    },
+    {
+      "request_id": "8",
+      "final_status": "answered",
+      "engine_status": "answered",
+      "csv_checkpointed": true,
+      "answer_seconds": 0.01076,
+      "calls_started": 2,
+      "calls_completed": 2,
+      "calls_failed": 0,
+      "phases": {
+        "generation": 1,
+        "verification": 1,
+        "repair": 0
+      },
+      "http_attempts_started": 2,
+      "http_attempts_completed": 2,
+      "usage_reports": 2,
+      "missing_usage": 0,
+      "known_usage": {
+        "prompt_tokens": 20,
+        "completion_tokens": 10,
+        "total_tokens": 30
+      }
+    },
+    {
+      "request_id": "9",
+      "final_status": "answered",
+      "engine_status": "answered",
+      "csv_checkpointed": true,
+      "answer_seconds": 0.010091,
+      "calls_started": 2,
+      "calls_completed": 2,
+      "calls_failed": 0,
+      "phases": {
+        "generation": 1,
+        "verification": 1,
+        "repair": 0
+      },
+      "http_attempts_started": 2,
+      "http_attempts_completed": 2,
+      "usage_reports": 2,
+      "missing_usage": 0,
+      "known_usage": {
+        "prompt_tokens": 20,
+        "completion_tokens": 10,
+        "total_tokens": 30
+      }
+    },
+    {
+      "request_id": "10",
+      "final_status": "answered",
+      "engine_status": "answered",
+      "csv_checkpointed": true,
+      "answer_seconds": 0.010785,
+      "calls_started": 2,
+      "calls_completed": 2,
+      "calls_failed": 0,
+      "phases": {
+        "generation": 1,
+        "verification": 1,
+        "repair": 0
+      },
+      "http_attempts_started": 2,
+      "http_attempts_completed": 2,
+      "usage_reports": 2,
+      "missing_usage": 0,
+      "known_usage": {
+        "prompt_tokens": 20,
+        "completion_tokens": 10,
+        "total_tokens": 30
+      }
+    },
+    {
+      "request_id": "11",
+      "final_status": "answered",
+      "engine_status": "answered",
+      "csv_checkpointed": true,
+      "answer_seconds": 0.011509,
+      "calls_started": 2,
+      "calls_completed": 2,
+      "calls_failed": 0,
+      "phases": {
+        "generation": 1,
+        "verification": 1,
+        "repair": 0
+      },
+      "http_attempts_started": 2,
+      "http_attempts_completed": 2,
+      "usage_reports": 2,
+      "missing_usage": 0,
+      "known_usage": {
+        "prompt_tokens": 20,
+        "completion_tokens": 10,
+        "total_tokens": 30
+      }
+    },
+    {
+      "request_id": "12",
+      "final_status": "answered",
+      "engine_status": "answered",
+      "csv_checkpointed": true,
+      "answer_seconds": 0.016175,
+      "calls_started": 2,
+      "calls_completed": 2,
+      "calls_failed": 0,
+      "phases": {
+        "generation": 1,
+        "verification": 1,
+        "repair": 0
+      },
+      "http_attempts_started": 2,
+      "http_attempts_completed": 2,
+      "usage_reports": 2,
+      "missing_usage": 0,
+      "known_usage": {
+        "prompt_tokens": 20,
+        "completion_tokens": 10,
+        "total_tokens": 30
+      }
+    },
+    {
+      "request_id": "13",
+      "final_status": "answered",
+      "engine_status": "answered",
+      "csv_checkpointed": true,
+      "answer_seconds": 0.019737,
+      "calls_started": 2,
+      "calls_completed": 2,
+      "calls_failed": 0,
+      "phases": {
+        "generation": 1,
+        "verification": 1,
+        "repair": 0
+      },
+      "http_attempts_started": 2,
+      "http_attempts_completed": 2,
+      "usage_reports": 2,
+      "missing_usage": 0,
+      "known_usage": {
+        "prompt_tokens": 20,
+        "completion_tokens": 10,
+        "total_tokens": 30
+      }
+    },
+    {
+      "request_id": "14",
+      "final_status": "answered",
+      "engine_status": "answered",
+      "csv_checkpointed": true,
+      "answer_seconds": 0.017131,
+      "calls_started": 2,
+      "calls_completed": 2,
+      "calls_failed": 0,
+      "phases": {
+        "generation": 1,
+        "verification": 1,
+        "repair": 0
+      },
+      "http_attempts_started": 2,
+      "http_attempts_completed": 2,
+      "usage_reports": 2,
+      "missing_usage": 0,
+      "known_usage": {
+        "prompt_tokens": 20,
+        "completion_tokens": 10,
+        "total_tokens": 30
+      }
+    },
+    {
+      "request_id": "15",
+      "final_status": "answered",
+      "engine_status": "answered",
+      "csv_checkpointed": true,
+      "answer_seconds": 0.011212,
+      "calls_started": 2,
+      "calls_completed": 2,
+      "calls_failed": 0,
+      "phases": {
+        "generation": 1,
+        "verification": 1,
+        "repair": 0
+      },
+      "http_attempts_started": 2,
+      "http_attempts_completed": 2,
+      "usage_reports": 2,
+      "missing_usage": 0,
+      "known_usage": {
+        "prompt_tokens": 20,
+        "completion_tokens": 10,
+        "total_tokens": 30
+      }
+    },
+    {
+      "request_id": "16",
+      "final_status": "answered",
+      "engine_status": "answered",
+      "csv_checkpointed": true,
+      "answer_seconds": 0.017587,
+      "calls_started": 2,
+      "calls_completed": 2,
+      "calls_failed": 0,
+      "phases": {
+        "generation": 1,
+        "verification": 1,
+        "repair": 0
+      },
+      "http_attempts_started": 2,
+      "http_attempts_completed": 2,
+      "usage_reports": 2,
+      "missing_usage": 0,
+      "known_usage": {
+        "prompt_tokens": 20,
+        "completion_tokens": 10,
+        "total_tokens": 30
+      }
+    },
+    {
+      "request_id": "17",
+      "final_status": "answered",
+      "engine_status": "answered",
+      "csv_checkpointed": true,
+      "answer_seconds": 0.009461,
+      "calls_started": 2,
+      "calls_completed": 2,
+      "calls_failed": 0,
+      "phases": {
+        "generation": 1,
+        "verification": 1,
+        "repair": 0
+      },
+      "http_attempts_started": 2,
+      "http_attempts_completed": 2,
+      "usage_reports": 2,
+      "missing_usage": 0,
+      "known_usage": {
+        "prompt_tokens": 20,
+        "completion_tokens": 10,
+        "total_tokens": 30
+      }
+    },
+    {
+      "request_id": "18",
+      "final_status": "answered",
+      "engine_status": "answered",
+      "csv_checkpointed": true,
+      "answer_seconds": 0.011622,
+      "calls_started": 2,
+      "calls_completed": 2,
+      "calls_failed": 0,
+      "phases": {
+        "generation": 1,
+        "verification": 1,
+        "repair": 0
+      },
+      "http_attempts_started": 2,
+      "http_attempts_completed": 2,
+      "usage_reports": 2,
+      "missing_usage": 0,
+      "known_usage": {
+        "prompt_tokens": 20,
+        "completion_tokens": 10,
+        "total_tokens": 30
+      }
+    }
+  ],
+  "cost_rub": null,
+  "cost_reason": "tariff_not_provided",
+  "legal_quality_evaluated": false,
+  "documents": 21,
+  "passages": 1025,
+  "settings_sha256": "6e97d1e7f6eaf81e5caae27ac9c7ac89b5562595663a274ac9529cdf2b8c1cf7",
+  "elapsed_seconds": 1.048041,
+  "totals": {
+    "calls_started": 36,
+    "calls_completed": 36,
+    "calls_failed": 0,
+    "http_attempts_started": 36,
+    "http_attempts_completed": 36,
+    "usage_reports": 36,
+    "missing_usage": 0,
+    "known_usage": {
+      "prompt_tokens": 360,
+      "completion_tokens": 180,
+      "total_tokens": 540
+    },
+    "usage_is_partial": false
+  }
+}
