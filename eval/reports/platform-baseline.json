@@ -14,22 +14,25 @@
     "win_rate_weight": 0.3,
     "reference": "https://docs.google.com/document/d/1GjOSBr6xtiweDrMI5Kvcnug4wcbHCzg7n5TJ4UBnuxg/edit"
   },
-  "next_submission_checkpoint": "routing_fix_after_review",
+  "next_submission_checkpoint": "review_after_d2_c3",
   "hypothesis": "Расширение контекста связанными документами должно уменьшить пропуски допсоглашений, комплаенс-письма и условий исходного пункта. Влияние на платформенный балл пока не измерено.",
   "future_work_priority": "Повышать качество обоснованных ответов и платформенный балл, сохраняя воспроизводимость сравнения ZIP и результатов.",
   "local_live_model_access": "not_confirmed",
   "notes": "Организаторы выполнили ресабмит, оценка засчитана со слов пользователя. Точный оценённый архив не установлен. Новые отправки выполняет пользователь.",
   "latest_comparison_report": "platform-comparison-d2-b3.json",
   "next_submission_tasks": [
-    "fix/retrieval-routing"
+    "fix/retrieval-routing",
+    "D2-C1",
+    "D2-C2",
+    "D2-C3"
   ],
-  "release_policy": "Следующий сабмит после review исправления маршрутизации, без обязательного ожидания пяти задач; ZIP собирается только по запросу пользователя.",
+  "release_policy": "После D2-C3 пользователь просматривает результат и решает о следующем сабмите. ZIP собирается только по запросу пользователя.",
   "locally_completed_tasks_since_last_submission": [
     "D2-C1",
-    "D2-C2"
+    "D2-C2",
+    "D2-C3"
   ],
   "deferred_tasks": [
-    "D2-C3",
     "D2-E2",
     "D2-E3"
   ],

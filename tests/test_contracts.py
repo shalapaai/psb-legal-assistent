@@ -147,7 +147,7 @@ class ContractTests(unittest.TestCase):
 
 class SkeletonTests(unittest.TestCase):
     def test_flat_core_imports_without_site_packages_or_project_folders(self):
-        names = ("legal_contracts.py", "legal_engine.py", "legal_generation.py", "legal_render.py", "legal_validate.py", "legal_entities.py", "legal_search.py", "legal_history.py", "legal_policy.py", "solution.py")
+        names = ("legal_contracts.py", "legal_engine.py", "legal_generation.py", "legal_render.py", "legal_validate.py", "legal_entities.py", "legal_search.py", "legal_history.py", "legal_policy.py", "legal_timeline.py", "solution.py")
         forbidden = {"fastapi", "sqlalchemy", "redis", "app", "web", "frontend"}
         for name in names:
             tree = ast.parse((ROOT / name).read_text())

@@ -7,7 +7,7 @@ Relations retain exact source spans; their conditions remain unexecuted text.
 
 from dataclasses import dataclass, replace
 import calendar
-from datetime import date
+from datetime import date, timedelta
 import re
 
 from legal_contracts import Contract, Document, DocumentKind, MessageRole, Query, require_unique
@@ -217,13 +217,14 @@ def build_timeline(documents: tuple[Document, ...]) -> DocumentTimeline:
 
 @dataclass(frozen=True, slots=True)
 class EventPeriod(Contract):
-    """Inclusive user-supplied interval; a year/month is never a guessed day."""
+    """Literal inclusive period plus a relation; never a guessed event day."""
 
     first_day: date
     last_day: date
     precision: str
     role: str
     source: str
+    relation: str = 'within'
 
 
 _MONTH_FORMS = (
@@ -238,6 +239,8 @@ _MONTH_NUMBERS = {form: i for i, forms in enumerate(_MONTH_FORMS, 1) for form in
 
 
 def _event_role(prefix: str, suffix: str) -> str:
+    if re.search(r'\bне\s*$|\bне\s+(?:был[ао]?\s+)?подписан\w*\s*$', prefix, re.I):
+        return 'negated_date'
     markers = list(re.finditer(r'спецификац\w*|достав\w*|поставк\w*|выпущ\w*|выпуск\w*|эмисси\w*',
                               prefix[-90:], re.I))
     if not markers:
@@ -261,6 +264,7 @@ def _event_periods(text: str, source: str) -> tuple[tuple[EventPeriod, ...], tup
     result = []
     errors = []
     patterns = (
+        ('year_range', r'(?<![\w/.-])[12]\d{3}\s*[-–—]\s*[12]\d{3}(?![\w/.-])'),
         ('day', r'(?<!\d)[12]\d{3}-\d{2}-\d{2}(?!\d)'),
         ('day', _DATE),
         ('month', r'\b(?:' + '|'.join(_MONTH_NUMBERS) + r')\s+[12]\d{3}\b'),
@@ -283,10 +287,26 @@ def _event_periods(text: str, source: str) -> tuple[tuple[EventPeriod, ...], tup
                     month = _MONTH_NUMBERS[name]
                     first = date(int(year), month, 1)
                     last = date(first.year, month, calendar.monthrange(first.year, month)[1])
+                elif precision == 'year_range':
+                    begin, finish = re.split(r'\s*[-–—]\s*', value)
+                    first, last = date(int(begin), 1, 1), date(int(finish), 12, 31)
+                    if last < first:
+                        raise ValueError()
                 else:
                     first, last = date(int(value), 1, 1), date(int(value), 12, 31)
                 role = _event_role(text[:match.start()], text[match.end():])
-                result.append((match.start(), EventPeriod(first, last, precision, role, source)))
+                prefix = text[:match.start()]
+                relation = 'within'
+                for pattern, value in (
+                    (r'\b(?:не раньше|не ранее|начиная с|с)\s*$', 'on_or_after'),
+                    (r'\b(?:не позднее|не позже|не после|до)\s*$', 'on_or_before'),
+                    (r'\b(?:после|позже)\s*$', 'after'),
+                    (r'\b(?:раньше|ранее)\s*$', 'before'),
+                ):
+                    if re.search(pattern, prefix, re.I):
+                        relation = value
+                        break
+                result.append((match.start(), EventPeriod(first, last, precision, role, source, relation)))
             except ValueError:
                 errors.append('Некорректная дата в ' + source)
     return tuple(period for _, period in sorted(result)), tuple(dict.fromkeys(errors))
@@ -317,21 +337,38 @@ def query_periods(query: Query) -> tuple[tuple[EventPeriod, ...], tuple[str, ...
     return current, errors
 
 
+def _period_bounds(period: EventPeriod) -> tuple[date | None, date | None]:
+    """Conservative possible event bounds; 'до' does not assert inclusion."""
+    try:
+        if period.relation == 'after':
+            return period.last_day + timedelta(days=1), None
+        if period.relation == 'on_or_after':
+            return period.first_day, None
+        if period.relation == 'before':
+            return None, period.first_day - timedelta(days=1)
+        if period.relation == 'on_or_before':
+            return None, period.last_day
+    except OverflowError:
+        return None, None
+    return period.first_day, period.last_day
+
+
 def _period_state(document: Document, period: EventPeriod) -> str:
     if document.kind is DocumentKind.LAW:
         return 'snapshot_does_not_establish_validity'
-    if period.role in {'reference', 'issue'}:
+    if period.role in {'reference', 'issue', 'negated_date'}:
         return 'date_is_not_the_event'
-    if document.valid_from and period.last_day < document.valid_from:
+    first, last = _period_bounds(period)
+    if document.valid_from and last and last < document.valid_from:
         return 'not_yet_effective'
-    if document.valid_to and period.first_day >= document.valid_to:
+    if document.valid_to and first and first >= document.valid_to:
         return 'no_longer_effective'
-    if any(period.first_day < boundary <= period.last_day
-           for boundary in (document.valid_from, document.valid_to) if boundary):
+    if ((document.valid_from and (first is None or first < document.valid_from))
+            or (document.valid_to and (last is None or last >= document.valid_to))):
         return 'period_crosses_change'
     edition = _date_in(r'Редакция от\s+' + _VALUE, document.version_label or '')
-    if edition and period.first_day < edition:
-        return 'before_available_edition' if period.last_day < edition else 'period_crosses_available_edition'
+    if edition and (first is None or first < edition):
+        return 'before_available_edition' if last and last < edition else 'period_crosses_available_edition'
     if document.valid_from or (edition and document.valid_to):
         return 'candidate_subject_to_conditions'
     return 'validity_not_established'
@@ -349,8 +386,9 @@ def _specification_condition(document: Document, periods: tuple[EventPeriod, ...
     specs = [(i, p) for i, p in enumerate(periods) if p.role == 'specification']
     states = []
     for index, period in specs:
-        met = period.first_day > boundary if operator == 'gt' else period.first_day >= boundary
-        not_met = period.last_day <= boundary if operator == 'gt' else period.last_day < boundary
+        first, last = _period_bounds(period)
+        met = first is not None and (first > boundary if operator == 'gt' else first >= boundary)
+        not_met = last is not None and (last <= boundary if operator == 'gt' else last < boundary)
         states.append({'period_index': index, 'state': 'met' if met else 'not_met' if not_met else 'needs_precise_date'})
     return {'field': 'specification_signed_at', 'operator': operator, 'boundary': boundary.isoformat(),
             'state': 'evaluated' if specs else 'requires_specification_date', 'period_states': states}
