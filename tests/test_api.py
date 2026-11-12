@@ -153,6 +153,21 @@ class ApiTests(unittest.TestCase):
                 self.assertEqual(loader.call_count, 1)
             self.assertEqual(self.completer.closed, 1)
 
+    def test_unexpanded_env_names_do_not_abort_unconfigured_web(self):
+        names = ('LLM_BASE_URL', 'OPENAI_BASE_URL', 'BASE_URL', 'LLM_API_KEY',
+                 'OPENAI_API_KEY', 'LLM_MODEL', 'OPENAI_MODEL', 'GEN_MODEL')
+        with patch.dict(os.environ, {name: name for name in names}, clear=True), \
+                patch('web.api.main.ProxyClient') as client:
+            with TestClient(create_app(data_dir=ROOT / 'docs/materials')) as web:
+                self.assertFalse(web.get('/api/health').json()['answer_service_configured'])
+            client.assert_not_called()
+
+    def test_partial_real_configuration_still_fails_startup(self):
+        with patch.dict(os.environ, {'LLM_MODEL': 'configured-but-no-access'}, clear=True):
+            with self.assertRaisesRegex(RuntimeError, 'API startup failed'):
+                with TestClient(create_app(data_dir=ROOT / 'docs/materials')):
+                    pass
+
     def test_without_proxy_documents_are_available_and_questions_fail_explicitly(self):
         with patch.dict(os.environ, {}, clear=True):
             with TestClient(create_app(data_dir=ROOT / 'docs/materials')) as http:

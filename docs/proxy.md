@@ -1,5 +1,9 @@
 # Прокси моделей: D1-A2
 
+Для preflight, явного живого smoke и статуса доступа D3-A1 см.
+[api-connection.md](api-connection.md). Отсутствие настроек фиксируется как блокер,
+а не успешная проверка настоящего API.
+
 Реализация: [legal_config.py](../legal_config.py),
 [legal_client.py](../legal_client.py), [тесты](../tests/test_client.py).
 Контракт проверяется через `httpx.MockTransport`, без реального ключа и модели.

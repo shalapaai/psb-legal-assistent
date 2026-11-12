@@ -1,0 +1,43 @@
+{
+  "task": "D3-A1",
+  "checked_at_utc": "2026-11-12T19:55:54.477153+00:00",
+  "mode": "preflight",
+  "status": "blocked_missing_configuration",
+  "configured": {
+    "base_url": false,
+    "api_key": false,
+    "generation_model": false,
+    "embedding_model": false,
+    "reranker_model": false
+  },
+  "endpoints": {
+    "generation": {
+      "status": "blocked_missing_configuration",
+      "request_attempted": false,
+      "contract_verified": false,
+      "live_verified": false
+    },
+    "embeddings": {
+      "status": "blocked_missing_model_id",
+      "request_attempted": false,
+      "contract_verified": false,
+      "live_verified": false
+    },
+    "rerank": {
+      "status": "blocked_missing_model_id",
+      "request_attempted": false,
+      "contract_verified": false,
+      "live_verified": false
+    }
+  },
+  "live_request_attempted": false,
+  "live_model_called": false,
+  "legal_quality_evaluated": false,
+  "model_identity_confirmed": false,
+  "platform_submission_made": false,
+  "missing": [
+    "base_url",
+    "api_key",
+    "generation_model"
+  ]
+}
