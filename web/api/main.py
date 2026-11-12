@@ -109,7 +109,7 @@ def create_app(service: ApiService | None = None, *, data_dir: Path | None = Non
                     names = ('LLM_BASE_URL', 'OPENAI_BASE_URL', 'BASE_URL', 'LLM_API_KEY',
                              'OPENAI_API_KEY', 'LLM_MODEL', 'OPENAI_MODEL', 'GEN_MODEL')
                     engine = None
-                    if any(os.environ.get(name, '').strip() for name in names):
+                    if any(os.environ.get(name, '').strip() not in {'', name} for name in names):
                         settings = Settings.from_env()
                         client = ProxyClient(settings)
                         engine = RetrievalEngine(corpus.documents, passages, client, top_k=settings.top_k)
