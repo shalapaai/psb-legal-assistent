@@ -1,0 +1,22 @@
+{
+  "reported_on": "2026-11-12",
+  "source": "user_report",
+  "score": 0.1243,
+  "scored_artifact_sha256": null,
+  "scored_commit": null,
+  "platform_submission_id": null,
+  "match_rate": null,
+  "win_rate": null,
+  "leader_score_reported": 0.4748,
+  "approximate_average_score_reported": 0.23,
+  "scoring": {
+    "match_rate_weight": 0.7,
+    "win_rate_weight": 0.3,
+    "reference": "https://docs.google.com/document/d/1GjOSBr6xtiweDrMI5Kvcnug4wcbHCzg7n5TJ4UBnuxg/edit"
+  },
+  "next_submission_checkpoint": "D2-B3",
+  "hypothesis": "Расширение контекста связанными документами должно уменьшить пропуски допсоглашений, комплаенс-письма и условий исходного пункта. Влияние на платформенный балл пока не измерено.",
+  "future_work_priority": "Повышать качество обоснованных ответов и платформенный балл, сохраняя воспроизводимость сравнения ZIP и результатов.",
+  "local_live_model_access": "not_confirmed",
+  "notes": "Организаторы выполнили ресабмит, оценка засчитана со слов пользователя. Точный оценённый архив не установлен. Новые отправки выполняет пользователь."
+}
