@@ -127,12 +127,18 @@ jobs:
       - uses: actions/setup-python@v7
         with:
           python-version: ${{ matrix.python }}
-      - name: Установить только зависимости ZIP
-        run: python -m pip install -r requirements.txt
-      - name: Собрать и распаковать проверяемый ZIP
+      - name: Собрать проверяемый ZIP
+        run: python scripts/build_submission.py --output artifacts/compat.zip
+      - name: Создать чистое окружение отдельно от checkout
         run: |
-          python scripts/build_submission.py --output artifacts/compat.zip
-          python scripts/check_submission.py artifacts/compat.zip
-          python -m zipfile -e artifacts/compat.zip artifacts/compat-runtime
-      - name: Проверить 18 demo через локальный тестовый прокси
-        run: python tests/submission_environment.py --solution artifacts/compat-runtime --materials docs/materials
+          python -m venv "$RUNNER_TEMP/psb-flat-runtime"
+          "$RUNNER_TEMP/psb-flat-runtime/bin/python" -m pip install -r requirements.txt
+      - name: Проверить перенос корневых файлов и полный CSV (D2-E1)
+        run: python scripts/check_submission.py artifacts/compat.zip --runtime-python "$RUNNER_TEMP/psb-flat-runtime/bin/python" --report artifacts/submission-gate.json
+      - name: Сохранить отчёт gate
+        if: always()
+        uses: actions/upload-artifact@v7
+        with:
+          name: submission-gate-python-${{ matrix.python }}-${{ github.sha }}
+          path: artifacts/submission-gate.json
+          if-no-files-found: warn

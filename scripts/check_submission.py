@@ -1,6 +1,7 @@
-"""Validate the ZIP and import it in a clean directory with no credentials/network."""
+"""Validate a flat ZIP; optionally run batch with a clean runtime and loopback API."""
 
 import argparse
+import csv
 import json
 import os
 from pathlib import Path
@@ -61,7 +62,8 @@ print("PSB_IMPORTS_AND_HELP_OK")
 '''
 
 
-def check_submission(path: Path, *, timeout_seconds: float = 30) -> tuple[str, ...]:
+def check_submission(path: Path, *, timeout_seconds: float = 30,
+                     python_executable: str | Path = sys.executable) -> tuple[str, ...]:
     if not path.is_file() or path.stat().st_size > MAX_BYTES:
         raise SubmissionError("ZIP отсутствует или превышает предел 128 МБ")
     try:
@@ -91,7 +93,7 @@ def check_submission(path: Path, *, timeout_seconds: float = 30) -> tuple[str, .
         modules = sorted(Path(name).stem for name in names if name.endswith(".py"))
         try:
             result = subprocess.run(
-                [sys.executable, "-I", "-B", "-c", CHILD, str(root), json.dumps(pins), json.dumps(modules)],
+                [str(python_executable), "-I", "-B", "-c", CHILD, str(root), json.dumps(pins), json.dumps(modules)],
                 cwd=root, env=env, capture_output=True, text=True, timeout=timeout_seconds,
             )
         except (subprocess.TimeoutExpired, OSError):
@@ -107,7 +109,29 @@ def check_submission(path: Path, *, timeout_seconds: float = 30) -> tuple[str, .
 def main() -> int:
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("archive", nargs="?", type=Path, default=ROOT / "artifacts/submission.zip")
+    parser.add_argument('--runtime-python', type=Path,
+                        help='Run the full flat batch gate using a clean external venv')
+    parser.add_argument('--report', type=Path, help='JSON report for --runtime-python')
     args = parser.parse_args()
+    if args.report and not args.runtime_python:
+        parser.error('--report requires --runtime-python')
+    if args.runtime_python:
+        if __package__:
+            from .submission_runtime import run_gate
+        else:
+            from submission_runtime import run_gate
+        try:
+            report = run_gate(args.archive, args.runtime_python)
+        except (OSError, ValueError, csv.Error, subprocess.SubprocessError):
+            report = {'task': 'D2-E1', 'passed': False,
+                      'error': 'Clean runtime/flat batch gate failed; no platform submission made.',
+                      'live_model_called': False, 'legal_quality_evaluated': False,
+                      'platform_submission_made': False}
+        if args.report:
+            args.report.parent.mkdir(parents=True, exist_ok=True)
+            args.report.write_text(json.dumps(report, ensure_ascii=False, indent=2) + '\n', encoding='utf-8')
+        print(json.dumps(report, ensure_ascii=False, indent=2))
+        return 0 if report['passed'] else 1
     try:
         names = check_submission(args.archive)
     except (OSError, SubmissionError) as exc:
