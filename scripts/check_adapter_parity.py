@@ -208,6 +208,7 @@ def _matches_expected(answer, case):
 def run_checks(cases=None):
     from datetime import date
     from legal_contracts import Document, DocumentKind, Passage
+    from scripts.submission_rules import SUBMISSION_FILES
 
     path = ROOT / 'tests/fixtures/answers.json'
     data = json.loads(path.read_text())
@@ -223,6 +224,7 @@ def run_checks(cases=None):
         raise ValueError('Expected nonempty cases with unique IDs')
     results = []
     order_answers = []
+    order_contexts = []
     requests = 0
     with ExitStack() as stack:
         for method in ('connect', 'connect_ex'):
@@ -232,6 +234,11 @@ def run_checks(cases=None):
             batch, batch_proxy, batch_checks = _run_batch(ordered, documents, passages)
             web, web_proxy, web_checks = _run_web(ordered, documents, passages)
             order_answers.append((batch, web))
+            order_contexts.append(tuple({
+                case.query['request_id']: [r for r in proxy.records
+                                          if r['request_id'] == case.query['request_id']]
+                for case in cases
+            } for proxy in (batch_proxy, web_proxy)))
             requests += len(batch_proxy.records) + len(web_proxy.records)
             for case in ordered:
                 key = case.query['request_id']
@@ -250,21 +257,25 @@ def run_checks(cases=None):
                                 'source_ids': [s['passage_id'] for s in case.expected['sources']],
                                 'checks': checks,
                                 'passed': all(checks.values())})
-    order_independent = order_answers[0] == order_answers[1]
+    answers_independent = order_answers[0] == order_answers[1]
+    contexts_independent = order_contexts[0] == order_contexts[1]
+    order_independent = answers_independent and contexts_independent
     return {'task': 'D2-E2', 'mode': 'fixture', 'network': 'disabled',
             'web_transport': 'in_process_asgi', 'model_transport': 'httpx_mock_transport',
             'live_model_called': False, 'live_web_run': False, 'legal_quality_evaluated': False,
             'source_commit': subprocess.check_output(['git', 'rev-parse', 'HEAD'], cwd=ROOT, text=True).strip(),
             'fixture_sha256': hashlib.sha256(path.read_bytes()).hexdigest(),
             'harness_sha256': hashlib.sha256(Path(__file__).read_bytes()).hexdigest(),
-            'runtime_sha256': {p.name: hashlib.sha256(p.read_bytes()).hexdigest()
-                               for p in sorted(ROOT.glob('legal_*.py'))},
+            'runtime_sha256': {name: hashlib.sha256((ROOT / name).read_bytes()).hexdigest()
+                               for name in sorted(SUBMISSION_FILES)},
             'cases': len(cases), 'comparisons': len(results), 'synthetic_model_requests': requests,
             'case_spec_sha256': hashlib.sha256(json.dumps([
                 {'name': c.name, 'query': c.query, 'expected': c.expected,
                  'steps': [{'stage': s.stage, 'response': s.response} for s in c.steps]}
                 for c in cases], ensure_ascii=False, sort_keys=True).encode()).hexdigest(),
             'order_independent': order_independent,
+            'order_independent_answers': answers_independent,
+            'order_independent_contexts': contexts_independent,
             'passed': order_independent and all(r['passed'] for r in results), 'results': results}
 
 
