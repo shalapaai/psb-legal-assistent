@@ -60,6 +60,27 @@ class DocumentIdentityIndex:
     def resolve(self, text: str, allowed_ids: tuple[str, ...] = ()) -> IdentityMatch:
         identities = self.identities
         numbers = document_numbers(text)
+        short = re.findall(
+            r'(?<!\w)([а-яa-z]{1,8})\s*-\s*(\d{1,6})(?!\d|\s*[/\-]\s*\d{4})',
+            text.casefold().translate(_DASHES))
+        for prefix, number in short:
+            key = f'{prefix}-{number}/'
+            matches = tuple(i for i in identities if any(n.startswith(key) for n in i.numbers))
+            if allowed_ids and matches:
+                allowed_numbers = set().union(*(document_numbers(d.title + ' ' + d.source_name)
+                    for d in self._documents if d.document_id in allowed_ids))
+                scoped = tuple(i for i in matches if i.document_id in allowed_ids
+                               or i.numbers & allowed_numbers)
+                if not scoped:
+                    return IdentityMatch('conflict', candidates=matches)
+                matches = scoped
+            specified = tuple(i for i in matches if i.numbers & numbers)
+            if specified:
+                matches = specified
+            if len(matches) > 1:
+                return IdentityMatch('ambiguous', candidates=matches)
+            if matches:
+                numbers |= matches[0].numbers
         words = _words(text)
         counterparties = {i.party_names[0] for i in identities if i.party_names}
         exact_names = {name for identity in identities for name in identity.party_names
@@ -84,7 +105,9 @@ class DocumentIdentityIndex:
             partial = tuple(i for i in partial if i.document_id in eligible)
         if numbered:
             chosen = numbered
-        elif numbers and re.search(r'договор', text, re.I) and not numbered:
+        elif (numbers or (short and re.search(
+                r'\bдоговор\w*\s*(?:№\s*)?[а-яa-z]{1,8}\s*-\s*\d+',
+                text.casefold().translate(_DASHES)))) and re.search(r'договор', text, re.I) and not numbered:
             return IdentityMatch('unknown_number')
         elif exact:
             chosen = exact

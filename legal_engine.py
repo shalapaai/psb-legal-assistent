@@ -102,6 +102,8 @@ class RetrievalEngine:
                             if h.passage_id not in selected_ids
                             and (not query.document_ids or h.document_id in query.document_ids))
         chosen = {p.document_id for p in selected}
+        if identity.status == 'exact':
+            chosen.update(identity.document_ids)
         # Document-level scoring prevents repeated contract headers from hiding
         # a short normative document whose decisive clause has different inflection.
         discovery_text = search_text if identity.status == 'exact' else re.sub(r'\b[12]\d{3}\b', ' ', search_text)
