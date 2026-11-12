@@ -6,10 +6,11 @@ Relations retain exact source spans; their conditions remain unexecuted text.
 """
 
 from dataclasses import dataclass, replace
+import calendar
 from datetime import date
 import re
 
-from legal_contracts import Contract, Document, DocumentKind, require_unique
+from legal_contracts import Contract, Document, DocumentKind, MessageRole, Query, require_unique
 from legal_search import document_numbers
 
 _MONTHS = {
@@ -212,3 +213,169 @@ def build_timeline(documents: tuple[Document, ...]) -> DocumentTimeline:
     require_unique(tuple(d.document_id for d in documents), "documents")
     enriched = tuple(_metadata(document) for document in documents)
     return DocumentTimeline(enriched, _relations(enriched))
+
+
+@dataclass(frozen=True, slots=True)
+class EventPeriod(Contract):
+    """Inclusive user-supplied interval; a year/month is never a guessed day."""
+
+    first_day: date
+    last_day: date
+    precision: str
+    role: str
+    source: str
+
+
+_MONTH_FORMS = (
+    ('январь', 'января', 'январе'), ('февраль', 'февраля', 'феврале'),
+    ('март', 'марта', 'марте'), ('апрель', 'апреля', 'апреле'),
+    ('май', 'мая', 'мае'), ('июнь', 'июня', 'июне'),
+    ('июль', 'июля', 'июле'), ('август', 'августа', 'августе'),
+    ('сентябрь', 'сентября', 'сентябре'), ('октябрь', 'октября', 'октябре'),
+    ('ноябрь', 'ноября', 'ноябре'), ('декабрь', 'декабря', 'декабре'),
+)
+_MONTH_NUMBERS = {form: i for i, forms in enumerate(_MONTH_FORMS, 1) for form in forms}
+
+
+def _event_role(prefix: str, suffix: str) -> str:
+    markers = list(re.finditer(r'спецификац\w*|достав\w*|поставк\w*|выпущ\w*|выпуск\w*|эмисси\w*',
+                              prefix[-90:], re.I))
+    if not markers:
+        markers = list(re.finditer(r'спецификац\w*|достав\w*|поставк\w*|выпущ\w*|выпуск\w*|эмисси\w*',
+                                  re.split(r'[,;?!]', suffix[:45])[0], re.I))[:1]
+    if markers:
+        value = markers[-1][0].casefold()
+        if value.startswith('спецификац'):
+            return 'specification'
+        if value.startswith(('достав', 'поставк')):
+            return 'delivery'
+        return 'issue'
+    if re.search(r'(?:редакци\w*|закон\w*|письм\w*)[^\n]{0,35}\bот\s*$', prefix, re.I):
+        return 'reference'
+    return 'event'
+
+
+def _event_periods(text: str, source: str) -> tuple[tuple[EventPeriod, ...], tuple[str, ...]]:
+    text = _matching_text(text)
+    occupied = []
+    result = []
+    errors = []
+    patterns = (
+        ('day', r'(?<!\d)[12]\d{3}-\d{2}-\d{2}(?!\d)'),
+        ('day', _DATE),
+        ('month', r'\b(?:' + '|'.join(_MONTH_NUMBERS) + r')\s+[12]\d{3}\b'),
+        ('year', r'(?<![\w/.-])[12]\d{3}(?![\w/.-])'),
+    )
+    for precision, pattern in patterns:
+        for match in re.finditer(pattern, text, re.I):
+            if any(match.start() < end and match.end() > start for start, end in occupied):
+                continue
+            occupied.append(match.span())
+            value = match[0]
+            try:
+                if precision == 'day':
+                    first = date.fromisoformat(value) if '-' in value else _parse_date(value)
+                    if first is None:
+                        raise ValueError()
+                    last = first
+                elif precision == 'month':
+                    name, year = value.casefold().split()
+                    month = _MONTH_NUMBERS[name]
+                    first = date(int(year), month, 1)
+                    last = date(first.year, month, calendar.monthrange(first.year, month)[1])
+                else:
+                    first, last = date(int(value), 1, 1), date(int(value), 12, 31)
+                role = _event_role(text[:match.start()], text[match.end():])
+                result.append((match.start(), EventPeriod(first, last, precision, role, source)))
+            except ValueError:
+                errors.append('Некорректная дата в ' + source)
+    return tuple(period for _, period in sorted(result)), tuple(dict.fromkeys(errors))
+
+
+def query_periods(query: Query) -> tuple[tuple[EventPeriod, ...], tuple[str, ...]]:
+    """Current user dates take precedence; history supplies missing event details."""
+    from legal_history import refers_to_previous
+
+    current, errors = _event_periods(query.question, 'question')
+    if query.event_date is not None:
+        current = (EventPeriod(query.event_date, query.event_date, 'day', 'event', 'event_date'),) + tuple(
+            p for p in current if p.role in {'specification', 'delivery', 'issue', 'reference'})
+    users = [m.content for m in query.history if m.role is MessageRole.USER]
+    current_numbers = document_numbers(query.question)
+    previous_numbers = next((document_numbers(t) for t in reversed(users) if document_numbers(t)), frozenset())
+    same_context = (refers_to_previous(query.question)
+                    and (not current_numbers or bool(current_numbers & previous_numbers)))
+    if same_context:
+        for text in reversed(users):
+            previous, previous_errors = _event_periods(text, 'history.user')
+            if previous:
+                if not current and not errors:
+                    return previous, previous_errors
+                if not any(p.role == 'specification' for p in current):
+                    current += tuple(p for p in previous if p.role == 'specification')
+                break
+    return current, errors
+
+
+def _period_state(document: Document, period: EventPeriod) -> str:
+    if document.kind is DocumentKind.LAW:
+        return 'snapshot_does_not_establish_validity'
+    if period.role in {'reference', 'issue'}:
+        return 'date_is_not_the_event'
+    if document.valid_from and period.last_day < document.valid_from:
+        return 'not_yet_effective'
+    if document.valid_to and period.first_day >= document.valid_to:
+        return 'no_longer_effective'
+    if any(period.first_day < boundary <= period.last_day
+           for boundary in (document.valid_from, document.valid_to) if boundary):
+        return 'period_crosses_change'
+    edition = _date_in(r'Редакция от\s+' + _VALUE, document.version_label or '')
+    if edition and period.first_day < edition:
+        return 'before_available_edition' if period.last_day < edition else 'period_crosses_available_edition'
+    if document.valid_from or (edition and document.valid_to):
+        return 'candidate_subject_to_conditions'
+    return 'validity_not_established'
+
+
+def _specification_condition(document: Document, periods: tuple[EventPeriod, ...]) -> dict | None:
+    match = re.search(r'спецификаци[^\n]*?подписан\w*\s+(?P<operator>после|с)\s+' + _VALUE,
+                      _matching_text(document.applicability or ''), re.I)
+    if not match:
+        return None
+    boundary = _parse_date(match['date'])
+    if boundary is None:
+        return None
+    operator = 'gt' if match['operator'].casefold() == 'после' else 'ge'
+    specs = [(i, p) for i, p in enumerate(periods) if p.role == 'specification']
+    states = []
+    for index, period in specs:
+        met = period.first_day > boundary if operator == 'gt' else period.first_day >= boundary
+        not_met = period.last_day <= boundary if operator == 'gt' else period.last_day < boundary
+        states.append({'period_index': index, 'state': 'met' if met else 'not_met' if not_met else 'needs_precise_date'})
+    return {'field': 'specification_signed_at', 'operator': operator, 'boundary': boundary.isoformat(),
+            'state': 'evaluated' if specs else 'requires_specification_date', 'period_states': states}
+
+
+def temporal_context(query: Query, documents: tuple[Document, ...]) -> dict:
+    """Assess selected metadata only; retain source text and comparative evidence.
+
+    These decisions guide generation and verification. They are not new evidence
+    and never establish the applicability of a whole law from its snapshot date.
+    """
+    periods, errors = query_periods(query)
+    states = []
+    preferred = []
+    for document in documents:
+        states.append({'document_id': document.document_id,
+                       'period_states': [_period_state(document, p) for p in periods],
+                       'specification_condition': _specification_condition(document, periods)})
+    for index, period in enumerate(periods):
+        families = {}
+        for document, state in zip(documents, states):
+            family = _regulation_name(document)
+            if family and state['period_states'][index] == 'candidate_subject_to_conditions':
+                families.setdefault(family, []).append(document.document_id)
+        preferred.extend({'period_index': index, 'document_id': ids[0]}
+                         for ids in families.values() if len(ids) == 1)
+    return {'periods': [p.to_dict() for p in periods], 'date_uncertainties': list(errors),
+            'document_states': states, 'preferred_company_editions': preferred}
