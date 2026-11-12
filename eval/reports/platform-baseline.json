@@ -40,5 +40,8 @@
     "retrieval-routing"
   ],
   "next_dependency_task": "D2-E3",
-  "adapter_integration_report": "integration-d2.json"
+  "adapter_integration_report": "integration-d2.json",
+  "quality_baseline_report": "baseline-d2.json",
+  "quality_evaluation_status": "live_answers_unavailable",
+  "d2_e3_local_runner_prepared": true
 }

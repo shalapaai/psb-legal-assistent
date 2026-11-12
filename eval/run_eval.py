@@ -6,6 +6,7 @@ import hashlib
 import json
 from pathlib import Path
 import sys
+import subprocess
 import time
 
 ROOT = Path(__file__).resolve().parents[1]
@@ -29,11 +30,16 @@ def run(split, live=False):
               'corpus_sha256': hashlib.sha256((ROOT / 'docs/materials/knowledge-base.zip').read_bytes()).hexdigest(),
               'live_model_called': False, 'legal_quality_evaluated': False,
               'platform_score': None, 'results': [], 'unsupported_claims': None,
-              'false_refusals': None, 'missing_conditions': None}
+              'false_refusals': None, 'missing_conditions': None,
+              'source_commit': subprocess.check_output(['git', 'rev-parse', 'HEAD'], cwd=ROOT, text=True).strip(),
+              'runtime_sha256': {p.name: hashlib.sha256(p.read_bytes()).hexdigest()
+                                 for p in sorted(ROOT.glob('legal_*.py'))}}
     if not live:
         coverage = evaluate()
         report.update(source_commit=coverage['base_commit'], runtime_sha256=coverage['runtime_sha256'],
-                      status='local_gate_passed_live_quality_unmeasured',
+                      status=('local_gate_passed_live_quality_unmeasured' if all(
+                          g['passed'] == g['total'] for g in coverage['groups'].values())
+                          else 'coverage_gaps_live_quality_unmeasured'),
                       blocker='Организаторы предоставляют прокси контейнеру платформы; локальный доступ не подтверждён.',
                       evidence_coverage=coverage['groups'], review_required=True)
         return report
@@ -50,8 +56,9 @@ def run(split, live=False):
                                       'latency_seconds': round(time.monotonic() - started, 3)})
     report.update(status='live_answers_pending_review', live_model_called=True,
                   model=settings.model, review_required=True,
+                  parameters={'top_k': settings.top_k, 'max_tokens': settings.max_tokens,
+                              'temperature': settings.temperature},
                   technical_errors=sum(r['answer']['status'] == 'technical_error' for r in report['results']))
-    report['source_commit'] = evaluate()['base_commit']
     return report
 
 
