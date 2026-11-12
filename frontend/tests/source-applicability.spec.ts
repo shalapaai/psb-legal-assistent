@@ -133,6 +133,7 @@ test('delivery date cannot stand in for a missing specification date', async ({ 
   await expect(panel).toContainText('Поставка: 05.11.2024')
   await expect(panel).toContainText('Дата подписания спецификации не указана')
   await expect(panel.locator('.source-applicability')).not.toContainText('условие по дате выполнено')
+  if (await panel.locator('.document-details').getAttribute('open') === null) await panel.locator('.document-details > summary').click()
   await panel.getByText('Условия применения из документа', { exact: true }).click()
   await expect(panel.locator('.document-applicability')).toContainText(document.applicability!)
 })

@@ -2,25 +2,27 @@
 .open-document span { margin-left: 8px; }
 .open-document:hover { color: #1b4928; text-decoration: underline; }
 .source-unavailable { margin: 0 15px 15px; font-size: 12px; color: #805a32; }
-.document-panel { position: fixed; inset: 0; margin: 0; padding: 0; border: 0; width: 100%; height: 100dvh; max-width: none; max-height: none; color: #263a48; background: #fffefa; flex-direction: column; overflow: hidden; }
+.document-panel { position: fixed; inset: var(--viewport-top, 0px) 0 auto; margin: 0; padding: 0; border: 0; width: 100%; height: var(--viewport-height, 100dvh); max-width: none; max-height: none; color: #263a48; background: #fffefa; flex-direction: column; overflow: hidden; }
 .document-panel[open] { display: flex; }
 .document-panel::backdrop { background: #19352a55; }
 body:has(.document-panel[open][aria-modal="true"]) { overflow: hidden; }
-.document-heading { display: flex; align-items: flex-start; gap: 15px; justify-content: space-between; padding: 25px 24px 21px; border-bottom: 1px solid #e4e6db; }
+.document-heading { display: flex; flex: none; align-items: flex-start; gap: 15px; justify-content: space-between; padding: 25px 24px 21px; border-bottom: 1px solid #e4e6db; }
 .document-heading > div { min-width: 0; }
-.document-heading h2 { font-size: 18px; line-height: 1.5; font-weight: 550; margin: 8px 0 0; overflow-wrap: anywhere; }
-.close-document { border: 1px solid #dfe5d7; flex-shrink: 0; border-radius: 5px; background: transparent; color: #62765a; width: 33px; height: 33px; font-size: 24px; line-height: 1; }
+.document-heading h2 { font-size: 18px; line-height: 1.5; font-weight: 550; margin: 8px 0 0; overflow-wrap: anywhere; display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 2; overflow: hidden; }
+.close-document { border: 1px solid #dfe5d7; flex-shrink: 0; border-radius: 5px; background: transparent; color: #62765a; width: 44px; height: 44px; font-size: 24px; line-height: 1; }
 .close-document:hover { background: #eef2e7; }
 .document-metadata { display: grid; grid-template-columns: 1fr 1fr; gap: 14px 18px; margin: 0; padding: 19px 24px; background: #f8f9f3; border-bottom: 1px solid #e3e8da; }
 .document-metadata div { min-width: 0; }
 .document-metadata dt { font-size: 10px; color: #718063; margin-bottom: 5px; }
 .document-metadata dd { font-size: 11px; margin: 0; line-height: 1.5; overflow-wrap: anywhere; }
-.document-selection { color: #886637; background: #f7f1e3; padding: 11px 24px; font-size: 11px; border-bottom: 1px solid #e8ddc7; }
-.document-selection span { margin-right: 5px; font-size: 16px; }
-.document-scroll { flex: 1; min-height: 0; overflow-y: auto; padding: 25px 24px 45px; overscroll-behavior: contain; scrollbar-gutter: stable; }
+.document-selection { display: flex; align-items: flex-start; gap: 6px; flex: none; color: #886637; background: #f7f1e3; padding: 11px 24px; font-size: 11px; line-height: 1.5; border-bottom: 1px solid #e8ddc7; overflow-wrap: anywhere; }
+.document-selection > span:first-child { flex: none; font-size: 16px; }
+.document-selected-locator { display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 2; overflow: hidden; }
+.document-scroll { flex: 1; min-height: min(100px, calc(var(--viewport-height, 100dvh) * .25)); overflow-y: auto; padding: 25px 24px 45px; overscroll-behavior: contain; scrollbar-gutter: stable; }
+.document-scroll:focus-visible, .document-context:focus-visible { outline-offset: -3px; }
 .document-text { font: 13px/1.95 'Segoe UI', Arial, sans-serif; margin: 0; white-space: pre-wrap; overflow-wrap: anywhere; tab-size: 4; }
 .document-text mark { background: #f4e1ba; color: #634319; box-shadow: 3px 0 #f4e1ba, -3px 0 #f4e1ba; box-decoration-break: clone; -webkit-box-decoration-break: clone; }
-.document-footer { display: flex; gap: 8px; flex-wrap: wrap; justify-content: space-between; padding: 13px 24px; font-size: 10px; color: #66785b; border-top: 1px solid #e0e7d5; background: #f6f8f0; }
+.document-footer { display: flex; flex: none; gap: 8px; flex-wrap: wrap; justify-content: space-between; padding: 13px 24px; font-size: 10px; color: #66785b; border-top: 1px solid #e0e7d5; background: #f6f8f0; }
 .document-footer span { color: #8b734e; }
 .document-error { padding: 35px 24px; font-size: 14px; line-height: 1.9; }
 .document-error > span { font-size: 24px; color: #a17a41; }
@@ -31,7 +33,7 @@ body:has(.document-panel[open][aria-modal="true"]) { overflow: hidden; }
   .with-document .chat-content { padding-left: 24px; padding-right: 24px; }
   .with-document .composer-area { padding-left: 24px; padding-right: 24px; }
   .with-document .sidebar { padding-left: 12px; padding-right: 12px; }
-  .document-panel { position: sticky; top: 0; inset-inline: auto; grid-column: 3; height: 100dvh; border-left: 1px solid #dbe2d1; }
+  .document-panel { position: relative; top: 0; inset-inline: auto; grid-column: 3; height: 100%; min-height: 0; border-left: 1px solid #dbe2d1; }
 }
 @media (max-width: 640px) {
   .document-heading { padding: 20px 19px 16px; }
@@ -46,3 +48,15 @@ body:has(.document-panel[open][aria-modal="true"]) { overflow: hidden; }
 .document-applicability { padding: 10px 24px; border-bottom: 1px solid #e4e6db; font-size: 11px; }
 .document-applicability summary { cursor: pointer; color: #62765a; }
 .document-applicability p { white-space: pre-wrap; margin: 10px 0 0; }
+.document-details { flex: none; border-bottom: 1px solid #e4e6db; }
+.document-details > summary { cursor: pointer; padding: 10px 24px; font-size: 12px; color: #42586a; background: #f0f3f6; }
+.document-details > summary > span { font-weight: 600; }
+.document-details > summary small { display: block; margin: 4px 0 0 15px; font-size: 10px; }
+.document-details > summary:focus-visible { outline-offset: -3px; }
+.document-full-title { padding: 12px 24px 0; margin: 0; font-size: 12px; line-height: 1.6; overflow-wrap: anywhere; }
+.document-full-locator { padding: 10px 24px 0; margin: 0; font-size: 11px; line-height: 1.6; overflow-wrap: anywhere; }
+.app-shell[data-compact-height] .document-heading { padding: 8px 16px; }
+.app-shell[data-compact-height] .document-heading .eyebrow { display: none; }
+.app-shell[data-compact-height] .document-heading h2 { font-size: 14px; margin-top: 0; line-height: 1.4; }
+.app-shell[data-compact-height] .document-selection { padding: 6px 16px; }
+.app-shell[data-compact-height] .document-footer { padding: 7px 16px; font-size: 9px; }
