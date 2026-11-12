@@ -58,6 +58,20 @@ class RoutingBoundaryTests(unittest.TestCase):
         result = self.index.resolve('Иностранный договор: нужна проверка по письму К-12?')
         self.assertEqual(result.status, 'unmatched')
 
+    def test_frozen_benchmark_passes_without_dataset_changes(self):
+        import json
+        from scripts.evaluate_routing import evaluate
+
+        report = evaluate()
+        baseline = json.loads((Path(__file__).resolve().parents[1]
+                               / 'eval/reports/routing-00-baseline.json').read_text())
+        self.assertEqual(report['dataset_sha256'], baseline['dataset_sha256'])
+        for name, group in report['groups'].items():
+            with self.subTest(group=name):
+                self.assertEqual(group['passed'], group['total'])
+                self.assertEqual(group['evidence_covered'], group['evidence_total'])
+                self.assertEqual(group['forbidden_cases'], 0)
+
     def test_followups_and_self_contained_topics_are_distinct(self):
         for text in ('А срок оплаты?', 'По самому договору проверь.',
                      'Да. Когда передать его в юротдел?', 'Спецификация подписана 2 октября.'):
