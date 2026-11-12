@@ -1,11 +1,14 @@
 """Independent output gate must reject structurally valid but unusable submissions."""
 
 import csv
+import json
 from pathlib import Path
 import tempfile
 import sys
 import subprocess
 import unittest
+from types import SimpleNamespace
+from unittest.mock import patch
 
 from scripts.submission_rules import SubmissionError
 from scripts.submission_runtime import run_gate, run_isolated_batch, validate_csv
@@ -56,6 +59,44 @@ class SubmissionContractTests(unittest.TestCase):
         # that the package works with only submission dependencies.
         with self.assertRaises(SubmissionError):
             run_gate(self.output, Path(sys.executable))
+
+    def runtime_inventory(self, version):
+        prefix = self.output.parent / 'external-runtime'
+        packages = {'pip': '23.0.1', 'httpx': '0.28.1', 'httpcore': '1.0.9',
+                    'h11': '0.16.0', 'anyio': '4.16.0', 'idna': '3.20',
+                    'certifi': '2026.10.23', 'typing_extensions': '4.16.0'}
+        if version == '3.10.22':
+            packages['exceptiongroup'] = '1.3.1'
+        return {'python': version, 'prefix': str(prefix),
+                'base_prefix': str(self.output.parent / 'base-python'),
+                'site': [str(prefix / 'lib' / ('python' + version.rsplit('.', 1)[0]) / 'site-packages')],
+                'user_site': False, 'packages': packages}
+
+    def test_httpx_runtime_dependencies_are_accepted_on_both_ci_python_versions(self):
+        # Representative pip-installed inventory from the failing Python 3.10
+        # job, including AnyIO's conditional dependency. Stop at archive checking:
+        # this regression tests the runtime preflight, not a mocked CSV success.
+        for version in ('3.10.22', '3.12.15'):
+            with self.subTest(python=version):
+                inspected = SimpleNamespace(stdout=json.dumps(self.runtime_inventory(version)))
+                with patch('scripts.submission_runtime.subprocess.run', return_value=inspected), \
+                        patch('scripts.submission_runtime.check_submission',
+                              side_effect=RuntimeError('archive validation reached')) as archive:
+                    with self.assertRaisesRegex(RuntimeError, '^archive validation reached$'):
+                        run_gate(self.output, self.output.parent / 'external-runtime/bin/python')
+                    archive.assert_called_once()
+
+    def test_conditional_dependencies_do_not_allow_development_packages(self):
+        for version in ('3.10.22', '3.12.15'):
+            with self.subTest(python=version):
+                inventory = self.runtime_inventory(version)
+                inventory['packages']['pytest'] = '8.3.5'
+                inspected = SimpleNamespace(stdout=json.dumps(inventory))
+                with patch('scripts.submission_runtime.subprocess.run', return_value=inspected), \
+                        patch('scripts.submission_runtime.check_submission') as archive:
+                    with self.assertRaisesRegex(SubmissionError, 'development/undeclared'):
+                        run_gate(self.output, self.output.parent / 'external-runtime/bin/python')
+                    archive.assert_not_called()
 
     def test_unterminated_csv_is_rejected(self):
         self.output.write_text('id,answer\n1,"broken', encoding='utf-8')
