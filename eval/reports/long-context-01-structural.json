@@ -1,6 +1,6 @@
 {
   "scope": "Known source-span completeness only, not LLM judge quality",
-  "source_commit": "26ca537f5e503195191b7346b16bf856b9b55766",
+  "source_commit": "e706405bc4fa4dd096ee1202b190b2a67bc96ec9",
   "dataset_sha256": "f0c5c87c8a556edee8e9f75ae34d2bb3e61d269f3d9eb528abe9df569aa95430",
   "runtime_sha256": {
     "legal_batch.py": "c3b44107a57f0b9e36084d52f1dbf94e0b6c9b35cbc4593df3bdfcf92cf90e87",
