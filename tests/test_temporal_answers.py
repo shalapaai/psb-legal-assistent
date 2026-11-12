@@ -98,6 +98,20 @@ class TemporalAnswerTests(unittest.TestCase):
                 self.assertEqual(periods[0].last_day, periods[0].first_day)
                 self.assertFalse(errors)
 
+    def test_specification_role_does_not_leak_into_later_approval_date(self):
+        for separator in ('. ', ', '):
+            with self.subTest(separator=separator):
+                text = 'Спецификация подписана 30.09.2024' + separator + 'Согласование договора было 02.03.2025.'
+                periods, errors = query_periods(Query('roles', text))
+                self.assertFalse(errors)
+                self.assertEqual([p.role for p in periods], ['specification', 'event'])
+                self.assertEqual([p.first_day for p in periods], [date(2024, 9, 30), date(2025, 3, 2)])
+
+    def test_specification_comparison_keeps_role_across_year_abbreviation(self):
+        periods, errors = query_periods(Query('roles', 'Спецификации подписаны 30.09.2024 г. и 02.10.2024 г.'))
+        self.assertFalse(errors)
+        self.assertEqual([p.role for p in periods], ['specification', 'specification'])
+
     def test_contract_number_year_is_not_event_date(self):
         periods, errors = query_periods(Query('number', 'Куда доставить по П-17/2024?'))
         self.assertEqual(periods, ())
