@@ -4,7 +4,10 @@ import { resolveSource, type SourceReference } from '../sources/resolveSource'
 import './document-viewer.css'
 
 function formatDate(value: string | null) {
-  return value ? new Intl.DateTimeFormat('ru-RU', { timeZone: 'UTC' }).format(new Date(`${value}T00:00:00Z`)) : 'Не установлена'
+  if (!value || !/^\d{4}-\d{2}-\d{2}$/.test(value) || value.startsWith('0000-')) return 'Не установлена'
+  const parsed = new Date(`${value}T00:00:00Z`)
+  return Number.isFinite(parsed.getTime()) && parsed.toISOString().slice(0, 10) === value
+    ? new Intl.DateTimeFormat('ru-RU', { timeZone: 'UTC' }).format(parsed) : 'Не установлена'
 }
 
 export function DocumentViewer({ source, documents, passages, close }: {
@@ -62,12 +65,15 @@ export function DocumentViewer({ source, documents, passages, close }: {
       <button ref={closeButton} className="close-document" onClick={close} aria-label="Закрыть документ">×</button>
     </header>
     {result.status === 'ready' ? <>
+      <p className="document-file">Файл корпуса: {result.document.source_name}</p>
       <dl className="document-metadata">
         <div><dt>Редакция</dt><dd>{result.document.version_label ?? 'Редакция не обозначена'}</dd></div>
         <div><dt>Дата подписания</dt><dd>{formatDate(result.document.signed_at)}</dd></div>
         <div><dt>Начало действия</dt><dd>{formatDate(result.document.valid_from)}</dd></div>
+        <div><dt>Окончание действия</dt><dd>{formatDate(result.document.valid_to)}{result.document.valid_to && ' (не включая дату)'}</dd></div>
         <div><dt>Дата выгрузки</dt><dd>{formatDate(result.document.snapshot_date)}</dd></div>
       </dl>
+      {result.document.applicability && <details className="document-applicability"><summary>Условия применения из документа</summary><p>{result.document.applicability}</p></details>}
       <div className="document-selection"><span aria-hidden="true">⌖</span> Выбрано: {result.passage.locator ?? 'Подтверждающий фрагмент'}</div>
       <div className="document-scroll" ref={scroll} tabIndex={0} aria-label="Полный текст документа">
         <pre className="document-text">{result.before}<mark ref={mark}>{result.selected}</mark>{result.after}</pre>

@@ -239,12 +239,14 @@ _MONTH_NUMBERS = {form: i for i, forms in enumerate(_MONTH_FORMS, 1) for form in
 
 
 def _event_role(prefix: str, suffix: str) -> str:
+    # A prior sentence's specification date must not label a later approval.
+    prefix = re.split(r'(?<!\bг)\.\s+|[!?;]\s*|\n', prefix, flags=re.I)[-1]
     if re.search(r'\bне\s*$|\bне\s+(?:был[ао]?\s+)?подписан\w*\s*$', prefix, re.I):
         return 'negated_date'
-    markers = list(re.finditer(r'спецификац\w*|достав\w*|поставк\w*|выпущ\w*|выпуск\w*|эмисси\w*',
+    markers = list(re.finditer(r'спецификац\w*|достав\w*|поставк\w*|выпущ\w*|выпуск\w*|эмисси\w*|соглас\w*|одобр\w*',
                               prefix[-90:], re.I))
     if not markers:
-        markers = list(re.finditer(r'спецификац\w*|достав\w*|поставк\w*|выпущ\w*|выпуск\w*|эмисси\w*',
+        markers = list(re.finditer(r'спецификац\w*|достав\w*|поставк\w*|выпущ\w*|выпуск\w*|эмисси\w*|соглас\w*|одобр\w*',
                                   re.split(r'[,;?!]', suffix[:45])[0], re.I))[:1]
     if markers:
         value = markers[-1][0].casefold()
@@ -252,7 +254,7 @@ def _event_role(prefix: str, suffix: str) -> str:
             return 'specification'
         if value.startswith(('достав', 'поставк')):
             return 'delivery'
-        return 'issue'
+        return 'issue' if value.startswith(('выпущ', 'выпуск', 'эмисси')) else 'event'
     if re.search(r'(?:редакци\w*|закон\w*|письм\w*)[^\n]{0,35}\bот\s*$', prefix, re.I):
         return 'reference'
     return 'event'

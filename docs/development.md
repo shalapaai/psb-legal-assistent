@@ -166,3 +166,15 @@ UTF-8. Новые проверки — технические; настояща�
 `npm --prefix frontend run test:contracts` запускает 14 контрактных тестов без
 API/Vite/браузера. Общий `npm --prefix frontend test` включает также browser-проверки
 отмены, сбоя следующего хода и delayed response. [Описание](chat-api.md).
+
+
+## HTTP-источники D2-D2
+
+Начальное состояние новых routing/temporal модулей проверено 300 Python-тестами.
+Добавлены регрессии разделения дат событий, 12 контрактных проверок источников
+и 8 desktop/mobile сценариев HTTP-просмотрщика. `npm --prefix frontend run
+test:contracts` — 26 проверок без сервера/браузера; `npm --prefix frontend test` — 75.
+[Предварительное ревью](review-d2-d2.md), [контракт и сценарий](source-api.md).
+
+Финальная проверка D2-D2: 302 Python-теста, 75 frontend-проверок, Ruff и упаковка
+прошли. Замороженный routing-eval сохранил 51/51 и 14/14 без правок датасетов.

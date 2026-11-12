@@ -15,7 +15,7 @@ export function SourceCard({ source, number, id, expanded, toggle, open }: {
     <button className="source-toggle" aria-expanded={expanded} aria-controls={`${id}-quote`} onClick={toggle}>
       <span className="source-number">{number}</span>
       <span className="source-title">{result.status === 'ready' ? result.document.title : 'Источник недоступен'}
-        {result.status === 'ready' && <small>{result.passage.locator ?? 'Фрагмент документа'} · {result.document.version_label ? `Редакция ${result.document.version_label}` : 'Редакция не обозначена'}</small>}
+        {result.status === 'ready' && <small>{result.passage.locator ?? 'Фрагмент документа'} · {result.document.version_label ? result.document.version_label : 'Редакция не обозначена'}</small>}
       </span><span className="source-chevron" aria-hidden="true">{expanded ? '−' : '+'}</span>
     </button>
     {expanded && (result.status === 'ready'

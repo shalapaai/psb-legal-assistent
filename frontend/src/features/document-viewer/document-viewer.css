@@ -41,3 +41,8 @@ body:has(.document-panel[open][aria-modal="true"]) { overflow: hidden; }
   .document-selection { padding-left: 19px; }
   .document-footer { padding-left: 19px; padding-right: 19px; font-size: 9px; }
 }
+
+.document-file { margin: 0; padding: 10px 24px; border-bottom: 1px solid #e4e6db; color: #718063; font-size: 10px; overflow-wrap: anywhere; }
+.document-applicability { padding: 10px 24px; border-bottom: 1px solid #e4e6db; font-size: 11px; }
+.document-applicability summary { cursor: pointer; color: #62765a; }
+.document-applicability p { white-space: pre-wrap; margin: 10px 0 0; }
