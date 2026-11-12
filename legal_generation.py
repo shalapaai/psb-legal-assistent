@@ -13,7 +13,9 @@ from legal_contracts import (
     Answer, AnswerStatus, Document, Passage, Query, require_unique,
 )
 from legal_render import render_answer
-from legal_policy import ANSWER_POLICY, repair_messages, validate_repair_status
+from legal_policy import (
+    ANSWER_POLICY, preserve_confirmed_part, repair_messages, validate_repair_status,
+)
 from legal_validate import validate_draft, validate_durations, verification_flags
 
 
@@ -152,6 +154,7 @@ def generate_answer(
             completion = client.complete(repair_messages(messages, answer, flags), deadline=deadline)
             repaired = validate_draft(completion.text, query, documents, selected)
             validate_repair_status(answer, repaired)
+            repaired = preserve_confirmed_part(answer, repaired, flags)
             validate_durations(repaired)
             answer = repaired
         return replace(answer, answer_text=render_answer(answer, documents, selected))

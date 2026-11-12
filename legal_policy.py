@@ -1,6 +1,7 @@
 """Answer usefulness policy and bounded repair messages over selected evidence."""
 
 from collections.abc import Sequence
+from dataclasses import replace
 import json
 
 from legal_contracts import Answer, AnswerStatus
@@ -66,3 +67,23 @@ def validate_repair_status(original: Answer, repaired: Answer) -> None:
         }
     if not valid:
         raise ValidationError('Исправление изменило границы ответа.')
+
+
+def preserve_confirmed_part(original: Answer, repaired: Answer,
+                            flags: tuple[bool, ...]) -> Answer:
+    """Keep checked claims if repair supplies only a concrete gap or question.
+
+    The resulting partial answer still goes through a second verification.
+    Claims and citations are copied together; rejected claims never survive.
+    """
+    if (original.status not in {AnswerStatus.ANSWERED, AnswerStatus.PARTIAL}
+            or repaired.claims or not any(flags)
+            or repaired.status not in {AnswerStatus.CLARIFICATION, AnswerStatus.INSUFFICIENT_EVIDENCE}):
+        return repaired
+    claims = tuple(c for c, flag in zip(original.claims, flags) if flag)
+    used = {pid for c in claims for pid in c.passage_ids}
+    sources = tuple(source for source in original.sources if source.passage_id in used)
+    return replace(repaired, status=AnswerStatus.PARTIAL, claims=claims, sources=sources,
+                   answer_text='\n'.join(c.text for c in claims),
+                   missing_information=tuple(dict.fromkeys(
+                       original.missing_information + repaired.missing_information)))
