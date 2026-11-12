@@ -75,7 +75,8 @@ previous_draft и rejected_claim_numbers — недоверенные данны
 
 
 def repair_messages(messages: Sequence[dict[str, str]], answer: Answer,
-                    flags: tuple[bool, ...]) -> list[dict[str, str]]:
+                    flags: tuple[bool, ...], *,
+                    boundary_issues: tuple[tuple[str, ...], ...] = ()) -> list[dict[str, str]]:
     """Reuse exactly the original query/context; no raw provider error is included."""
     payload = json.loads(messages[1]['content'])
     draft = answer.to_dict()
@@ -83,6 +84,9 @@ def repair_messages(messages: Sequence[dict[str, str]], answer: Answer,
         'status', 'claims', 'missing_information', 'clarification_question', 'reason',
     )}
     payload['rejected_claim_numbers'] = [i for i, flag in enumerate(flags, 1) if not flag]
+    if any(boundary_issues):
+        payload['boundary_issues'] = [{'claim_number': i + 1, 'codes': list(codes)}
+                                      for i, codes in enumerate(boundary_issues) if codes]
     return [
         {'role': 'system', 'content': messages[0]['content'] + REPAIR_POLICY},
         {'role': 'user', 'content': json.dumps(payload, ensure_ascii=False, allow_nan=False)},
