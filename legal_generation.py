@@ -14,7 +14,8 @@ from legal_contracts import (
 )
 from legal_render import render_answer
 from legal_policy import (
-    ANSWER_POLICY, TEMPORAL_POLICY, STRUCTURAL_POLICY, preserve_confirmed_part, repair_messages, validate_repair_status,
+    ANSWER_POLICY, TEMPORAL_POLICY, STRUCTURAL_POLICY, ROLE_POLICY, normalize_refusal_reason,
+    preserve_confirmed_part, repair_messages, role_context, validate_repair_status,
 )
 from legal_timeline import temporal_context
 from legal_validate import (
@@ -71,7 +72,7 @@ out_of_scope — вежливо объясни границы юридическ
 missing_information непустые, вопрос optional, reason null. Для clarification
 claims пустые, есть пробелы и вопрос. Для insufficient_evidence claims пустые,
 есть пробелы. Для refused_illegal/out_of_scope есть reason, нет пробелов/вопроса.
-""" + ANSWER_POLICY + TEMPORAL_POLICY + STRUCTURAL_POLICY
+""" + ANSWER_POLICY + TEMPORAL_POLICY + STRUCTURAL_POLICY + ROLE_POLICY
 LEGAL_BOUNDARY_POLICY = """
 ГРАНИЦЫ ЮРИДИЧЕСКОГО ВЫВОДА.
 Каждый claim связывай с его собственными passage_ids: наличие подходящего числа
@@ -112,7 +113,7 @@ VERIFY_PROMPT = """ПРОВЕРКА ВЫВОДОВ. Проверь каждый 
 дату, применимость редакции и точку отсчёта. false при противоречии, недостаточности
 или неясности. Для расчётов проверь арифметику и условия по evidence и данным вопроса.
 Верни только {"supported":[true,false]}: один boolean на каждый claim в исходном порядке.
-""" + TEMPORAL_POLICY + STRUCTURAL_POLICY + LEGAL_BOUNDARY_POLICY
+""" + TEMPORAL_POLICY + STRUCTURAL_POLICY + LEGAL_BOUNDARY_POLICY + ROLE_POLICY
 
 
 def build_messages(
@@ -140,7 +141,7 @@ def build_messages(
         del metadata["text"]  # Only selected passages, never the entire corpus.
         context.append(passage.to_dict() | {"document": metadata})
     selected_documents = tuple(documents[did] for did in dict.fromkeys(p.document_id for p in passages))
-    payload = {"query": query.to_dict(), "context": context,
+    payload = {"query": query.to_dict(), "context": context, "role_context": role_context(query, passages),
                "temporal_context": temporal_context(query, selected_documents)}
     if context_notes is not None:
         payload['structural_context'] = dict(context_notes)
@@ -177,7 +178,7 @@ def generate_answer(
         # Boundary of an external service: do not echo messages, keys or raw errors.
         return _technical_error(query, "Сервис генерации недоступен или отклонил запрос.")
     try:
-        answer = validate_draft(completion.text, query, documents, selected)
+        answer = normalize_refusal_reason(validate_draft(completion.text, query, documents, selected))
         validate_durations(answer)
         for attempt in range(2):
             if not answer.claims:
@@ -190,6 +191,9 @@ def generate_answer(
                     'context': json.loads(messages[1]['content'])['context'],
                     'temporal_context': json.loads(messages[1]['content'])['temporal_context'],
                     'structural_context': json.loads(messages[1]['content']).get('structural_context', {}),
+                    'role_context': json.loads(messages[1]['content'])['role_context'],
+                    'draft': {key: answer.to_dict()[key] for key in (
+                        'status', 'claims', 'missing_information', 'clarification_question', 'reason')},
                     'claims': [dict(text=c.text, passage_ids=list(c.passage_ids),
                                     evidence=[selected[pid].text for pid in c.passage_ids],
                                     evidence_metadata=[source_binding(documents[selected[pid].document_id], selected[pid])
@@ -204,7 +208,7 @@ def generate_answer(
             if attempt:
                 return _technical_error(query, "Не удалось подтвердить ответ по источникам.")
             completion = client.complete(repair_messages(messages, answer, flags, boundary_issues=issues), deadline=deadline)
-            repaired = validate_draft(completion.text, query, documents, selected)
+            repaired = normalize_refusal_reason(validate_draft(completion.text, query, documents, selected))
             validate_repair_status(answer, repaired)
             repaired = preserve_confirmed_part(answer, repaired, flags)
             validate_durations(repaired)

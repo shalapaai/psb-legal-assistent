@@ -9,7 +9,7 @@ import json
 
 from legal_contracts import Answer, AnswerStatus, Document, Passage, Query
 from legal_generation import Completer, LEGAL_BOUNDARY_POLICY, build_messages
-from legal_policy import TEMPORAL_POLICY, STRUCTURAL_POLICY
+from legal_policy import TEMPORAL_POLICY, STRUCTURAL_POLICY, ROLE_POLICY
 from legal_validate import MAX_DRAFT_CHARS, ValidationError, _unique_object, _reject_constant, validate_answer
 
 CODES = frozenset({'unsupported_claim', 'wrong_number', 'lost_condition', 'false_refusal', 'incomplete_answer'})
@@ -34,7 +34,7 @@ clarification/insufficient_evidence/out_of_scope/refused_illegal.
 Каждое замечание ссылается на непустой список уникальных passage_ids из context.
 Не придумывай источники и не добавляй текст вне JSON. При отсутствии ошибок
 issues=[]. Статус technical_error не является юридическим отказом.
-""" + LEGAL_BOUNDARY_POLICY + TEMPORAL_POLICY + STRUCTURAL_POLICY
+""" + LEGAL_BOUNDARY_POLICY + TEMPORAL_POLICY + STRUCTURAL_POLICY + ROLE_POLICY
 
 
 @dataclass(frozen=True, slots=True)
