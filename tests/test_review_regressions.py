@@ -112,8 +112,9 @@ class ReviewRegressionTests(unittest.TestCase):
             }))
         answer = generate_answer(Query('1', 'Когда платить?'), self.documents,
                                  (passage,), SimpleNamespace(complete=complete))
-        self.assertEqual(answer.status.value, 'technical_error')
+        self.assertEqual(answer.status.value, 'insufficient_evidence')
         self.assertNotIn('900', answer.answer_text)
+        self.assertFalse(answer.sources)
         self.assertEqual(len(calls), 1)
 
     def test_semantic_checker_disagreement_or_bad_json_blocks_publication(self):
@@ -129,8 +130,13 @@ class ReviewRegressionTests(unittest.TestCase):
                 return SimpleNamespace(text=json.dumps(draft if len(calls) == 1 else check))
             answer = generate_answer(Query('1', 'Срок?'), self.documents, (passage,),
                                      SimpleNamespace(complete=complete), deadline=12345)
-            self.assertEqual(answer.status.value, 'technical_error')
-            self.assertEqual(calls, [12345] * (3 if check == {'supported': [False]} else 2))
+            # An explicit rejection withholds the claim; an unreadable check
+            # cannot approve anything and stays a technical error.
+            rejected = check == {'supported': [False]}
+            self.assertEqual(answer.status.value, 'insufficient_evidence' if rejected else 'technical_error')
+            self.assertFalse(answer.claims)
+            self.assertNotIn('30 календарных', answer.answer_text)
+            self.assertEqual(calls, [12345] * (3 if rejected else 2))
 
     def test_empty_context_still_classifies_out_of_scope_request(self):
         calls = []

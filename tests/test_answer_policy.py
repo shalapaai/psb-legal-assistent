@@ -11,7 +11,7 @@ import unittest
 from legal_chunks import chunk_documents
 from legal_contracts import AnswerStatus, Query
 from legal_engine import RetrievalEngine
-from legal_generation import SYSTEM_PROMPT, generate_answer
+from legal_generation import SYSTEM_PROMPT, UNCONFIRMED_GAP, generate_answer
 from legal_loader import load_corpus
 from legal_validate import ValidationError, validate_verification, verification_flags
 
@@ -152,14 +152,16 @@ class AnswerPolicyTests(unittest.TestCase):
         self.assertEqual(len(checked['claims']), 1)
         self.assertEqual(checked['claims'][0]['evidence'], [self.payment.text])
 
-    def test_second_disagreement_stops_after_four_calls_without_leaking_claims(self):
+    def test_second_disagreement_keeps_only_confirmed_claims(self):
         client = ScriptedClient(self.failed_draft(), {'supported': [True, False]},
                                 self.failed_draft(), {'supported': [True, False]})
         result = self.generate(client)
-        self.assertEqual(result.status, AnswerStatus.TECHNICAL_ERROR)
+        # The doubted claim never leaks; the confirmed one is no longer thrown away.
+        self.assertEqual(result.status, AnswerStatus.PARTIAL)
         self.assertNotIn('вправе не платить', result.answer_text)
-        self.assertFalse(result.claims)
-        self.assertFalse(result.sources)
+        self.assertEqual([c.text for c in result.claims], [self.lease_claim()['text']])
+        self.assertEqual([s.passage_id for s in result.sources], [self.lease.passage_id])
+        self.assertIn(UNCONFIRMED_GAP, result.missing_information)
         self.assertEqual(len(client.calls), 4)
 
     def test_malformed_checker_result_never_triggers_repair(self):
@@ -175,23 +177,33 @@ class AnswerPolicyTests(unittest.TestCase):
 
     def test_unsupported_repair_reference_never_reaches_second_checker(self):
         repaired = draft([claim('Подмена источника.', 'invented-passage')])
-        client = ScriptedClient(self.failed_draft(), {'supported': [True, False]}, repaired)
+        client = ScriptedClient(self.failed_draft(), {'supported': [True, False]}, repaired,
+                                {'supported': [True, True]})
         result = self.generate(client)
-        self.assertEqual(result.status, AnswerStatus.TECHNICAL_ERROR)
-        self.assertEqual(len(client.calls), 3)
+        self.assertEqual(len(client.calls), 4)
+        checked = json.loads(client.calls[3][0][1]['content'])
+        self.assertNotIn('Подмена источника.', [unit.get('text') for unit in checked['claims']])
+        self.assertNotIn('invented-passage', result.to_json())
+        self.assertEqual([c.text for c in result.claims], [self.lease_claim()['text']])
 
     def test_repair_cannot_escape_to_unrelated_refusal(self):
         for status in ('out_of_scope', 'refused_illegal'):
             with self.subTest(status=status):
                 client = ScriptedClient(self.failed_draft(), {'supported': [True, False]},
                                         draft(status=status, reason='Unrelated refusal'))
-                self.assertEqual(self.generate(client).status, AnswerStatus.TECHNICAL_ERROR)
+                result = self.generate(client)
+                self.assertEqual(result.status, AnswerStatus.PARTIAL)
+                self.assertNotIn('Unrelated refusal', result.answer_text)
+                self.assertNotIn('вправе не платить', result.answer_text)
+                self.assertEqual([c.text for c in result.claims], [self.lease_claim()['text']])
                 self.assertEqual(len(client.calls), 3)
 
     def test_legal_refusal_cannot_be_repaired_into_assistance(self):
         refusal = self.failed_draft() | {'status': 'refused_illegal', 'reason': 'Отказ в противоправной помощи.'}
         client = ScriptedClient(refusal, {'supported': [True, False]}, self.partial())
-        self.assertEqual(self.generate(client).status, AnswerStatus.TECHNICAL_ERROR)
+        result = self.generate(client)
+        self.assertEqual(result.status, AnswerStatus.REFUSED_ILLEGAL)
+        self.assertNotIn('вправе не платить', result.answer_text)
         self.assertEqual(len(client.calls), 3)
 
     def test_repair_can_admit_no_confirmed_basis_without_fabricating_an_answer(self):
@@ -221,15 +233,20 @@ class AnswerPolicyTests(unittest.TestCase):
                 self.assertEqual(len(client.calls), 4)
                 self.assertNotIn('вправе не платить', result.answer_text)
 
-    def test_provider_failure_during_repair_or_recheck_remains_technical(self):
-        for steps in ((RuntimeError('private-provider-marker'),),
-                      (self.partial(), RuntimeError('private-provider-marker'))):
+    def test_provider_failure_during_repair_keeps_confirmed_part_and_recheck_failure_is_technical(self):
+        for steps, expected in (((RuntimeError('private-provider-marker'),), AnswerStatus.PARTIAL),
+                                ((self.partial(), RuntimeError('private-provider-marker')),
+                                 AnswerStatus.TECHNICAL_ERROR)):
             with self.subTest(steps=len(steps)):
                 client = ScriptedClient(self.failed_draft(), {'supported': [True, False]}, *steps)
                 result = self.generate(client)
-                self.assertEqual(result.status, AnswerStatus.TECHNICAL_ERROR)
+                self.assertEqual(result.status, expected)
                 self.assertNotIn('private-provider-marker', result.to_json())
-                self.assertFalse(result.sources)
+                self.assertNotIn('вправе не платить', result.answer_text)
+                if expected is AnswerStatus.TECHNICAL_ERROR:
+                    self.assertFalse(result.sources)
+                else:
+                    self.assertEqual([s.passage_id for s in result.sources], [self.lease.passage_id])
 
     def test_retained_partial_keeps_original_unresolved_gaps(self):
         original = self.failed_draft() | {
@@ -251,11 +268,15 @@ class AnswerPolicyTests(unittest.TestCase):
         bad = draft([claim('Оплата через 900 календарных дней.', self.payment.passage_id)])
         client = ScriptedClient(bad)
         result = self.generate(client, passages=(self.payment,))
-        self.assertEqual(result.status, AnswerStatus.TECHNICAL_ERROR)
+        self.assertEqual(result.status, AnswerStatus.INSUFFICIENT_EVIDENCE)
+        self.assertNotIn('900', result.answer_text)
+        self.assertFalse(result.sources)
         self.assertEqual(len(client.calls), 1)
         client = ScriptedClient(draft([claim('Оплата авансом.', self.payment.passage_id)]),
                                 {'supported': [False]}, bad)
-        self.assertEqual(self.generate(client, passages=(self.payment,)).status, AnswerStatus.TECHNICAL_ERROR)
+        result = self.generate(client, passages=(self.payment,))
+        self.assertEqual(result.status, AnswerStatus.INSUFFICIENT_EVIDENCE)
+        self.assertNotIn('900', result.answer_text)
         self.assertEqual(len(client.calls), 3)
 
     def test_boolean_flags_do_not_weaken_existing_strict_gate(self):

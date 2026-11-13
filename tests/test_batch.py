@@ -178,7 +178,7 @@ raise SystemExit(status)
 '''
         env = {'PATH': os.defpath, 'DATA_DIR': str(data),
                'LLM_BASE_URL': 'https://fixture.invalid/v1', 'LLM_API_KEY': 'synthetic-key',
-               'LLM_MODEL': 'fixture-not-deepseek'}
+               'LLM_MODEL': 'fixture-not-deepseek', 'ANSWER_MODE': 'structured'}
         result = subprocess.run([sys.executable, '-I', '-B', '-c', code, str(extracted)],
                                 cwd=extracted, env=env, capture_output=True, text=True, timeout=15)
         self.assertEqual(result.returncode, 0, result.stderr)
@@ -189,3 +189,56 @@ raise SystemExit(status)
         self.assertTrue(all('Основания:' in r['answer'] for r in rows))
         self.assertFalse((extracted / 'tests').exists())
         self.assertFalse((extracted / 'eval').exists())
+
+    def test_flat_zip_default_prose_mode_writes_plain_answers(self):
+        data = self.root / 'provided'
+        data.mkdir()
+        shutil.copyfile(self.inputs([['001', 'Срок оплаты по договору С-01?'],
+                                    ['002', 'Как производится оплата?']]), data / 'questions.csv')
+        with zipfile.ZipFile(data / 'kb.zip', 'w') as archive:
+            archive.writestr('документы компании__Договор С-01.txt',
+                             'Договор С-01\n1. Оплата, включая "расходы", производится за 10 дней.\n')
+        archive = self.root / 'package.zip'
+        build_submission(ROOT, archive)
+        extracted = self.root / 'empty-checkout'
+        extracted.mkdir()
+        with zipfile.ZipFile(archive) as zipped:
+            zipped.extractall(extracted)
+        code = r'''
+import sys, json, os
+from http.server import ThreadingHTTPServer, BaseHTTPRequestHandler
+from threading import Thread
+sys.path.insert(0, sys.argv[1])
+import solution
+calls = []
+class Handler(BaseHTTPRequestHandler):
+    def do_POST(self):
+        request = json.loads(self.rfile.read(int(self.headers['Content-Length'])))
+        calls.append(request)
+        user = request['messages'][-1]['content']
+        assert 'ДОКУМЕНТЫ КОМПАНИИ' in user and '10 дней' in user, user[:200]
+        assert request['max_tokens'] >= 2048
+        text = '```\n**Оплата** производится за 10 дней (п. 1 договора С-01).\n```'
+        body = json.dumps({'choices':[{'message':{'content':text}, 'finish_reason':'length'}]}).encode()
+        self.send_response(200); self.send_header('Content-Length', str(len(body))); self.end_headers(); self.wfile.write(body)
+    def log_message(self, *args): pass
+with ThreadingHTTPServer(('127.0.0.1', 0), Handler) as server:
+    thread = Thread(target=server.serve_forever, daemon=True); thread.start()
+    os.environ['LLM_BASE_URL'] = 'http://127.0.0.1:' + str(server.server_port) + '/v1'
+    try: status = solution.main([])
+    finally: server.shutdown(); thread.join()
+assert len(calls) == 2, len(calls)
+raise SystemExit(status)
+'''
+        env = {'PATH': os.defpath, 'DATA_DIR': str(data),
+               'LLM_BASE_URL': 'https://fixture.invalid/v1', 'LLM_API_KEY': 'synthetic-key',
+               'LLM_MODEL': 'fixture-not-deepseek'}
+        result = subprocess.run([sys.executable, '-I', '-B', '-c', code, str(extracted)],
+                                cwd=extracted, env=env, capture_output=True, text=True, timeout=15)
+        self.assertEqual(result.returncode, 0, result.stderr)
+        with (extracted / 'submission.csv').open(encoding='utf-8', newline='') as stream:
+            rows = list(csv.DictReader(stream))
+        self.assertEqual([r['id'] for r in rows], ['001', '002'])
+        # One lenient call per question; markdown is stripped, a length cut is still an answer.
+        self.assertTrue(all(r['answer'] == 'Оплата производится за 10 дней (п. 1 договора С-01).'
+                            for r in rows))

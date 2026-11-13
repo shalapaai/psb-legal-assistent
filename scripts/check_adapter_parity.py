@@ -65,7 +65,13 @@ def fixture_cases(data):
         [Step('generation', 'PRIVATE_SYNTHETIC_PROVIDER_BODY')])
     forged = response(answers['answered']) | {
         'claims': [{'text': 'Поддельный источник.', 'passage_ids': ['unknown-passage']}]}
-    add('unknown_source', questions['answered'], answers['technical_error'], [Step('generation', forged)])
+    # A claim bound to an unknown passage is dropped, never published; with
+    # nothing left the answer honestly reports insufficient evidence.
+    from legal_validate import UNBOUND_GAP
+    unbound = answers['technical_error'] | {
+        'status': 'insufficient_evidence', 'claims': [], 'sources': [],
+        'missing_information': [UNBOUND_GAP], 'clarification_question': None, 'reason': None}
+    add('unknown_source', questions['answered'], unbound, [Step('generation', forged)])
     add('repaired_partial', questions['partial'], answers['partial'], [
         Step('generation', response(answers['answered'])),
         Step('verification', {'supported': [False]}),

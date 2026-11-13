@@ -155,6 +155,11 @@ def _batch_worker(queries, data_dir, deadline, connection, observe=False):
                       'max_workers': settings.max_workers})
             started = time.monotonic()
             engine = RetrievalEngine(corpus.documents, passages, client, top_k=settings.top_k)
+            if settings.answer_mode == 'prose':
+                from legal_prose import ProseEngine
+
+                engine = ProseEngine(corpus.documents, passages, client, retrieval=engine,
+                                     max_tokens=settings.max_tokens)
             stage('index', started)
             def process_one(query):
                 request.request_id = query.request_id

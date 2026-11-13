@@ -106,6 +106,7 @@ class BatchDeadlineTests(unittest.TestCase):
         env = {'PATH': os.defpath, 'DATA_DIR': str(self.root),
                'LLM_BASE_URL': f'http://127.0.0.1:{server.server_port}/v1',
                'LLM_API_KEY': 'synthetic-deadline-test', 'LLM_MODEL': 'fixture',
+               'ANSWER_MODE': 'structured',  # The mock speaks the claims/verify protocol.
                'MAX_WORKERS': '1',
                'LLM_TIMEOUT_SECONDS': '30', 'LLM_MAX_RETRIES': '0'}
         start = time.monotonic()

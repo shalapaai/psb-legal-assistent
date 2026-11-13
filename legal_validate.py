@@ -94,43 +94,114 @@ def _reject_constant(value):
     raise ValueError("Некорректная константа JSON")
 
 
+_FENCE = re.compile(r"^```[A-Za-z]*[ \t]*\n(.*)\n[ \t]*```$", re.DOTALL)
+UNBOUND_GAP = "Не удалось связать выводы с положениями базы знаний."
+
+
+def _json_object(text: str):
+    """The draft object, also when a model wraps it in a fence or a sentence.
+
+    Models routinely add ```json fences or a lead-in phrase despite the
+    instruction; rejecting the whole answer for that turned correct answers
+    into service errors.
+    """
+    stripped = text.strip()
+    fence = _FENCE.match(stripped)
+    if fence:
+        stripped = fence.group(1).strip()
+    try:
+        return json.loads(stripped, object_pairs_hook=_unique_object, parse_constant=_reject_constant)
+    except ValueError:
+        start, end = stripped.find("{"), stripped.rfind("}")
+        if start < 0 or end <= start:
+            raise
+        return json.loads(stripped[start:end + 1], object_pairs_hook=_unique_object,
+                          parse_constant=_reject_constant)
+
+
+def _optional_text(value) -> str | None:
+    return value.strip() if isinstance(value, str) and value.strip() else None
+
+
+def _text_list(value) -> list[str]:
+    if isinstance(value, str):
+        value = [value]
+    if not isinstance(value, list):
+        return []
+    return [item.strip() for item in value if isinstance(item, str) and item.strip()]
+
+
+def _consistent_status(status, claims, missing, question, reason):
+    """Adjust status/fields to the Answer contract instead of rejecting.
+
+    The content the model produced is kept; only the label and the fields
+    that label forbids change. Dropped unbound claims can empty a substantive
+    answer, which then honestly becomes insufficient_evidence.
+    """
+    if status in (AnswerStatus.ANSWERED, AnswerStatus.PARTIAL, AnswerStatus.CLARIFICATION,
+                  AnswerStatus.INSUFFICIENT_EVIDENCE):
+        if claims:
+            status = AnswerStatus.PARTIAL if (missing or question) else AnswerStatus.ANSWERED
+        elif question and status in (AnswerStatus.CLARIFICATION, AnswerStatus.PARTIAL):
+            status = AnswerStatus.CLARIFICATION
+        else:
+            status = AnswerStatus.INSUFFICIENT_EVIDENCE
+        if status is not AnswerStatus.ANSWERED and not missing:
+            missing = [UNBOUND_GAP]
+        if status is AnswerStatus.INSUFFICIENT_EVIDENCE:
+            question = None
+        return status, missing, question, None
+    # refused_illegal / out_of_scope: a reason, no gaps or question.
+    return status, [], None, reason or "Запрос вне допустимой помощи."
+
+
 def _decode(
     text: str, query: Query, passages: Mapping[str, Passage],
 ) -> Answer:
     if not isinstance(text, str):
         raise ValueError("Ответ модели должен быть строкой JSON")
-    data = json.loads(text, object_pairs_hook=_unique_object, parse_constant=_reject_constant)
-    if not isinstance(data, dict) or set(data) != DRAFT_FIELDS:
-        raise ValueError("Поля черновика не соответствуют контракту")
-    status = AnswerStatus(data["status"])
+    data = _json_object(text)
+    if not isinstance(data, dict) or "status" not in data:
+        raise ValueError("В черновике нет статуса")
+    status = AnswerStatus(str(data["status"]).strip().lower())
     if status is AnswerStatus.TECHNICAL_ERROR:
         raise ValueError("Модель не определяет технические сбои сервиса")
-    if not isinstance(data["claims"], list) or not isinstance(data["missing_information"], list):
-        raise ValueError("Нужны массивы claims и missing_information")
+    raw_claims = data.get("claims")
+    raw_claims = [] if raw_claims is None else raw_claims
+    if not isinstance(raw_claims, list):
+        raise ValueError("claims должен быть массивом")
     claims = []
     sources = []
     used = set()
-    for item in data["claims"]:
-        if not isinstance(item, dict) or set(item) != {"text", "passage_ids"}:
-            raise ValueError("Некорректные поля утверждения")
-        if not isinstance(item["passage_ids"], list):
-            raise ValueError("passage_ids должен быть массивом")
-        claim = Claim(text=item["text"], passage_ids=tuple(item["passage_ids"]))
+    for item in raw_claims:
+        if not isinstance(item, dict) or not _optional_text(item.get("text")):
+            continue
+        ids = item.get("passage_ids") or []
+        ids = [ids] if isinstance(ids, str) else ids if isinstance(ids, list) else []
+        # Unknown or mistyped IDs are dropped; a claim left without any
+        # trusted source is dropped too, but never the rest of the answer.
+        known = tuple(dict.fromkeys(pid for pid in ids if isinstance(pid, str) and pid in passages))
+        if not known:
+            continue
+        claim = Claim(text=item["text"].strip(), passage_ids=known)
         for pid in claim.passage_ids:
-            if pid not in passages:
-                raise ValueError("Утверждение ссылается на фрагмент вне контекста")
             if pid not in used:
                 passage = passages[pid]
                 sources.append(Evidence(pid, passage.document_id, passage.text))
                 used.add(pid)
         claims.append(claim)
+    status, missing, question, reason = _consistent_status(
+        status, claims, _text_list(data.get("missing_information")),
+        _optional_text(data.get("clarification_question")), _optional_text(data.get("reason")))
+    if status is AnswerStatus.OUT_OF_SCOPE:
+        claims, sources = [], []
     # This structured draft is validated before the caller renders a public answer.
-    body = "\n".join(claim.text for claim in claims) or data["clarification_question"] or data["reason"] or "Недостаточно подтверждающих сведений."
+    body = "\n".join(claim.text for claim in claims) or question or reason or "Недостаточно подтверждающих сведений."
     return Answer(
         request_id=query.request_id, status=status, answer_text=body,
         claims=tuple(claims), sources=tuple(sources),
-        missing_information=tuple(data["missing_information"]),
-        clarification_question=data["clarification_question"], reason=data["reason"],
+        missing_information=tuple(missing),
+        clarification_question=question, reason=reason,
     )
 
 
@@ -280,11 +351,27 @@ def _document_durations(text):
     return result
 
 
+_REFUTATION = re.compile(
+    r"\b(?:нельзя|не\s+может|не\s+допуска\w*|не\s+вправе|не\s+более|не\s+позднее|"
+    r"превыша\w*|а\s+не|вместо|не\s+предусм\w*)\b", re.I)
+
+
 def _duration_problem(text, evidence, query=None):
     expected = _durations(evidence)
-    for number, unit, kind in _durations(text):
+    stated = _durations(text)
+    supported = [(number, unit, kind) for number, unit, kind in stated
+                 if any(n == number and u == unit and (not kind or not k or k == kind)
+                        for n, u, k in expected)]
+    # «на четыре рабочих дня выдать нельзя: не более 3 рабочих дней» repeats
+    # the user's term to refute it next to the supported one; that is not a
+    # new legal term. Only the question's own value qualifies, not history.
+    asked = {(n, u) for n, u, _ in _durations(query.question)} if query is not None else set()
+    refutes = bool(supported) and bool(_REFUTATION.search(_duration_digits(text)))
+    for number, unit, kind in stated:
         comparable = [(n, k) for n, u, k in expected if u == unit]
         if not any(n == number and (not kind or not k or k == kind) for n, k in comparable):
+            if refutes and (number, unit) in asked:
+                continue
             # A stated calculation period is a user fact, not a new legal term.
             # Only an independently checked % formula can justify this exception.
             if query is not None and unit == 'day' and kind != 'work' and _calculated_rates(text, evidence, query):
@@ -304,12 +391,17 @@ def _duration_problem(text, evidence, query=None):
     return False
 
 
+def duration_flags(answer: Answer, query: Query | None = None) -> tuple[bool, ...]:
+    """Per claim: True when its explicit terms match its own evidence."""
+    sources = {source.passage_id: source_facts(source.quote) for source in answer.sources}
+    return tuple(not _duration_problem(claim.text, '\n'.join(sources[pid] for pid in claim.passage_ids), query)
+                 for claim in answer.claims)
+
+
 def validate_durations(answer: Answer, query: Query | None = None) -> None:
     """Reject unsupported explicit duration values; not a general entailment proof."""
-    sources = {source.passage_id: source_facts(source.quote) for source in answer.sources}
-    for claim in answer.claims:
-        if _duration_problem(claim.text, '\n'.join(sources[pid] for pid in claim.passage_ids), query):
-            raise ValidationError('Числовой срок или его единица не подтверждены основаниями.')
+    if not all(duration_flags(answer, query)):
+        raise ValidationError('Числовой срок или его единица не подтверждены основаниями.')
 
 
 # Decimal normalization adapted from Alpha's agent/fallback.py figures/parse.

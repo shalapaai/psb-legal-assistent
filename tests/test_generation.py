@@ -116,22 +116,27 @@ class GenerationTests(unittest.TestCase):
             draft["claims"][0] = draft["claims"][0] | {"passage_ids": [pid]}
             client = FixtureClient(json.dumps(draft))
             result = self.generate(client, passages=[self.passages[0]])
-            self.assertEqual(result.status, AnswerStatus.TECHNICAL_ERROR)
+            # The unbound claim is dropped; the foreign ID never becomes a source.
+            self.assertEqual(result.status, AnswerStatus.INSUFFICIENT_EVIDENCE)
             self.assertEqual(result.sources, ())
+            self.assertNotIn(pid, result.to_json())
 
     def test_model_cannot_supply_documents_quotes_ids_or_free_form_answer(self):
         for extra in ({"sources": []}, {"documents": []}, {"request_id": "other"}, {"answer_text": "Без доказательств"}):
-            draft = self.draft() | extra
-            result = self.generate(FixtureClient(json.dumps(draft)))
-            self.assertEqual(result.status, AnswerStatus.TECHNICAL_ERROR)
+            with self.subTest(extra=extra):
+                draft = self.draft() | extra
+                result = self.generate(FixtureClient(json.dumps(draft)))
+                # Extra model fields are ignored: evidence, IDs and text stay server-owned.
+                self.assertEqual(result.status, AnswerStatus.ANSWERED)
+                self.assertEqual(result.request_id, self.query.request_id)
+                self.assertNotIn("Без доказательств", result.to_json())
+                self.assertEqual([s.passage_id for s in result.sources],
+                                 [pid for c in self.draft()["claims"] for pid in c["passage_ids"]])
 
-    def test_invalid_json_and_inconsistent_outcomes_do_not_escape(self):
+    def test_invalid_json_and_forbidden_outcomes_do_not_escape(self):
         cases = [
             "not JSON", "[]", "{}", '```json\n{}\n```',
             '{"status":"answered","status":"partial"}',
-            json.dumps(self.draft() | {"claims": []}),
-            json.dumps(self.draft("partial") | {"missing_information": []}),
-            json.dumps(self.draft("clarification") | {"clarification_question": None}),
             json.dumps(self.draft("technical_error")),
             json.dumps(self.draft() | {"status": "unknown"}),
             json.dumps(self.draft() | {"reason": float("nan")}),
@@ -142,6 +147,17 @@ class GenerationTests(unittest.TestCase):
                 self.assertEqual(result.status, AnswerStatus.TECHNICAL_ERROR)
                 self.assertFalse(result.claims)
                 self.assertFalse(result.missing_information)
+
+    def test_inconsistent_status_is_normalized_to_its_content(self):
+        cases = [
+            (self.draft() | {"claims": []}, AnswerStatus.INSUFFICIENT_EVIDENCE),
+            (self.draft("partial") | {"missing_information": []}, AnswerStatus.ANSWERED),
+            (self.draft("clarification") | {"clarification_question": None}, AnswerStatus.INSUFFICIENT_EVIDENCE),
+        ]
+        for draft, expected in cases:
+            with self.subTest(draft=draft):
+                result = self.generate(FixtureClient(json.dumps(draft)))
+                self.assertEqual(result.status, expected)
 
     def test_duplicate_keys_inside_a_claim_are_rejected(self):
         text = json.dumps(self.draft()).replace('"text":', '"text":"подмена","text":', 1)

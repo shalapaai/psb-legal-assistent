@@ -34,6 +34,32 @@ class ObservedClient:
     def __init__(self, client, emit):
         self.client, self.emit = client, emit
 
+    @staticmethod
+    def _error_kind(error) -> str:
+        from legal_client import AuthenticationError, DeadlineExceeded, ProtocolError, RequestError
+        from legal_config import ConfigurationError
+
+        return ('authentication' if isinstance(error, AuthenticationError) else
+                'protocol' if isinstance(error, ProtocolError) else
+                'deadline' if isinstance(error, DeadlineExceeded) else
+                'transient' if isinstance(error, RequestError) and error.retryable else
+                'request' if isinstance(error, RequestError) else
+                'configuration' if isinstance(error, ConfigurationError) else 'internal')
+
+    def generate(self, messages, *, max_tokens=None, deadline=None):
+        """Prose path: timed like complete(); the lenient call reports no usage."""
+        self.emit({'kind': 'call_start', 'phase': 'generation'})
+        started = time.monotonic()
+        try:
+            text = self.client.generate(messages, max_tokens=max_tokens, deadline=deadline)
+        except Exception as error:
+            self.emit({'kind': 'call_end', 'success': False, 'seconds': time.monotonic() - started,
+                       'usage': None, 'error_kind': self._error_kind(error)})
+            raise
+        self.emit({'kind': 'call_end', 'success': True, 'seconds': time.monotonic() - started,
+                   'usage': None})
+        return text
+
     def complete(self, messages, *, deadline=None):
         from legal_generation import VERIFY_PROMPT
         from legal_policy import REPAIR_POLICY
@@ -45,17 +71,8 @@ class ObservedClient:
         try:
             result = self.client.complete(messages, deadline=deadline)
         except Exception as error:
-            from legal_client import AuthenticationError, DeadlineExceeded, ProtocolError, RequestError
-            from legal_config import ConfigurationError
-
-            kind = ('authentication' if isinstance(error, AuthenticationError) else
-                    'protocol' if isinstance(error, ProtocolError) else
-                    'deadline' if isinstance(error, DeadlineExceeded) else
-                    'transient' if isinstance(error, RequestError) and error.retryable else
-                    'request' if isinstance(error, RequestError) else
-                    'configuration' if isinstance(error, ConfigurationError) else 'internal')
-            self.emit({'kind': 'call_end', 'success': False,
-                       'seconds': time.monotonic() - started, 'usage': None, 'error_kind': kind})
+            self.emit({'kind': 'call_end', 'success': False, 'seconds': time.monotonic() - started,
+                       'usage': None, 'error_kind': self._error_kind(error)})
             raise
         usage = getattr(result, 'usage', None)
         self.emit({'kind': 'call_end', 'success': True, 'seconds': time.monotonic() - started,
