@@ -36,18 +36,21 @@ class Settings:
     data_dir: Path = Path("data")
     temperature: float = 0.0
     max_tokens: int = 1024
-    max_workers: int = 2
+    max_workers: int = 8
     top_k: int = 4
     chunker: str = "common"
     embedding_model: str | None = None
     reranker_model: str | None = None
     reranker_top_n: int = 2
-    timeout_seconds: float = 30.0
+    timeout_seconds: float = 90.0
     connect_timeout_seconds: float = 5.0
-    operation_timeout_seconds: float = 90.0
+    operation_timeout_seconds: float = 180.0
     max_retries: int = 2
     retry_base_seconds: float = 0.5
     max_retry_delay_seconds: float = 5.0
+    # prose: one grounded call per question (platform batch default);
+    # structured: claims/verification pipeline used by the web UI.
+    answer_mode: str = "prose"
 
     def __post_init__(self) -> None:
         if not isinstance(self.base_url, str):
@@ -100,6 +103,8 @@ class Settings:
                 or not math.isfinite(value) or value < 0 or (value == 0 and not allow_zero)
             ):
                 raise ConfigurationError(f"Некорректный {name}")
+        if self.answer_mode not in {"prose", "structured"}:
+            raise ConfigurationError("ANSWER_MODE должен быть prose или structured")
         if self.temperature > 2:
             raise ConfigurationError("TEMPERATURE должен быть от 0 до 2")
         if not isinstance(self.data_dir, Path):
@@ -116,16 +121,17 @@ class Settings:
             data_dir=Path(_first(env, "DATA_DIR", default="data")),
             temperature=_number(env, "TEMPERATURE", 0.0, float),
             max_tokens=_number(env, "MAX_TOKENS", 1024, int),
-            max_workers=_number(env, "MAX_WORKERS", 2, int),
+            max_workers=_number(env, "MAX_WORKERS", 8, int),
             top_k=_number(env, "TOP_K", 4, int),
             chunker=_first(env, "CHUNKER", default="common"),
             embedding_model=_first(env, "EMB_MODEL") or None,
             reranker_model=_first(env, "RERANKER_MODEL") or None,
             reranker_top_n=_number(env, "RERANKER_TOP_N", 2, int),
-            timeout_seconds=_number(env, "LLM_TIMEOUT_SECONDS", 30.0, float),
+            timeout_seconds=_number(env, "LLM_TIMEOUT_SECONDS", 90.0, float),
             connect_timeout_seconds=_number(env, "LLM_CONNECT_TIMEOUT_SECONDS", 5.0, float),
-            operation_timeout_seconds=_number(env, "LLM_OPERATION_TIMEOUT_SECONDS", 90.0, float),
+            operation_timeout_seconds=_number(env, "LLM_OPERATION_TIMEOUT_SECONDS", 180.0, float),
             max_retries=_number(env, "LLM_MAX_RETRIES", 2, int),
             retry_base_seconds=_number(env, "LLM_RETRY_BASE_SECONDS", 0.5, float),
             max_retry_delay_seconds=_number(env, "LLM_MAX_RETRY_DELAY_SECONDS", 5.0, float),
+            answer_mode=_first(env, "ANSWER_MODE", default="prose").lower(),
         )

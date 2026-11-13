@@ -149,8 +149,25 @@ class ClientTests(unittest.TestCase):
         self.assertEqual(body["model"], "platform-generation-id")
         self.assertEqual((body["temperature"], body["max_tokens"], body["stream"]), (0.3, 333, False))
         self.assertEqual(body["messages"], MESSAGES)
-        self.assertEqual(request.extensions["timeout"]["read"], 30)
+        # Prompts with full company context need more than 30 s to read.
+        self.assertEqual(request.extensions["timeout"]["read"], 90)
         self.assertEqual(request.extensions["timeout"]["connect"], 5)
+
+    def test_lenient_generation_accepts_a_length_cut_and_missing_usage(self):
+        body = {"choices": [{"message": {"content": "Обрезанный, но полезный ответ"},
+                             "finish_reason": "length"}]}
+        client = self.client(lambda r: httpx.Response(200, json=body))
+        self.assertEqual(client.generate(MESSAGES, max_tokens=2048), "Обрезанный, но полезный ответ")
+        self.assertEqual(json.loads(self.requests[-1].content)["max_tokens"], 2048)
+        with self.assertRaises(ProtocolError):
+            client.complete(MESSAGES)  # The strict path still refuses it.
+
+    def test_lenient_generation_still_rejects_an_empty_reply(self):
+        for content in ("", "   ", None):
+            with self.subTest(content=content):
+                body = {"choices": [{"message": {"content": content}, "finish_reason": "stop"}]}
+                with self.assertRaises(ProtocolError):
+                    self.client(lambda r: httpx.Response(200, json=body)).generate(MESSAGES)
 
     def test_embeddings_restore_batch_order_and_same_proxy_key(self):
         data = {"data": [{"index": 1, "embedding": [3, 4]}, {"index": 0, "embedding": [1, 2]}]}

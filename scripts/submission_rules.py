@@ -13,7 +13,7 @@ MAX_BYTES = 128_000_000
 SUBMISSION_FILES = (
     "solution.py", "legal_contracts.py", "legal_engine.py", "legal_observability.py", "legal_embeddings.py",
     "legal_config.py", "legal_client.py", "legal_loader.py", "legal_chunks.py", "legal_cache.py",
-    "legal_search.py", "legal_generation.py", "legal_render.py",
+    "legal_search.py", "legal_generation.py", "legal_render.py", "legal_prose.py",
     "legal_validate.py", "legal_critic.py", "legal_batch.py", "legal_entities.py", "legal_timeline.py", "legal_retrieval.py", "legal_history.py", "legal_policy.py", "requirements.txt",
 )
 IMPORT_NAMES = {

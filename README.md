@@ -19,6 +19,7 @@ Python-ядро и одинаковые контракты. Готовы кар�
 - [Технический отчёт batch: время, вызовы, usage и версии D3-A3](docs/observability.md).
 - [Эксперимент embeddings и сохранение BM25 D3-B2](docs/embeddings.md).
 - [Сравнение гибридного поиска и выбор BM25 D3-B3](docs/decisions/search.md).
+- [Ответы для сабмита: путь prose и почему скор был 0.125](docs/prose-answers.md).
 - [Запуск batch и формат CSV](docs/batch.md).
 - [Сборка ZIP и CI](docs/submission.md).
 - [BM25-поиск и оценка baseline](docs/search.md).

@@ -217,9 +217,8 @@ class ProxyClient:
                 self._sleep(delay)
         raise AssertionError("Недостижимое состояние повторов")
 
-    def complete(
-        self, messages: Sequence[Mapping[str, str]], *, deadline: float | None = None,
-    ) -> Completion:
+    @staticmethod
+    def _prepare_messages(messages: Sequence[Mapping[str, str]]) -> list[dict]:
         if isinstance(messages, (str, bytes)) or not isinstance(messages, Sequence) or not messages:
             raise ConfigurationError("Список сообщений пуст или некорректен")
         prepared = []
@@ -232,6 +231,39 @@ class ProxyClient:
             ):
                 raise ConfigurationError("Некорректное сообщение для генерации")
             prepared.append(dict(message))
+        return prepared
+
+    def generate(
+        self, messages: Sequence[Mapping[str, str]], *, max_tokens: int | None = None,
+        deadline: float | None = None,
+    ) -> str:
+        """Lenient generation for the prose answer path.
+
+        An answer cut by the token limit is still an answer, and a missing
+        usage block says nothing about its text, so neither is an error here.
+        Only an empty reply is: the caller then retries or falls back.
+        """
+        prepared = self._prepare_messages(messages)
+        limit = self.settings.max_tokens if max_tokens is None else max_tokens
+        if type(limit) is not int or limit <= 0:
+            raise ConfigurationError("max_tokens должен быть положительным целым")
+        data = self._post("/chat/completions", {
+            "model": self.settings.model, "messages": prepared,
+            "temperature": self.settings.temperature,
+            "max_tokens": limit, "stream": False,
+        }, deadline)
+        try:
+            text = data["choices"][0]["message"]["content"]
+        except (KeyError, IndexError, TypeError):
+            raise ProtocolError("Прокси не вернул текст ответа") from None
+        if not isinstance(text, str) or not text.strip():
+            raise ProtocolError("Прокси вернул пустой ответ")
+        return text
+
+    def complete(
+        self, messages: Sequence[Mapping[str, str]], *, deadline: float | None = None,
+    ) -> Completion:
+        prepared = self._prepare_messages(messages)
         data = self._post("/chat/completions", {
             "model": self.settings.model, "messages": prepared,
             "temperature": self.settings.temperature,

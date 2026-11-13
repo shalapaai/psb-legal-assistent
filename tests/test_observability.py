@@ -140,7 +140,8 @@ class ObservabilityTests(unittest.TestCase):
         thread = Thread(target=server.serve_forever, daemon=True)
         thread.start()
         env = {'PATH': os.defpath, 'DATA_DIR': str(self.root), 'LLM_API_KEY': SECRET,
-               'LLM_BASE_URL': f'http://127.0.0.1:{server.server_port}/v1', 'LLM_MODEL': 'fixture'}
+               'LLM_BASE_URL': f'http://127.0.0.1:{server.server_port}/v1', 'LLM_MODEL': 'fixture',
+               'ANSWER_MODE': 'structured'}  # The mock speaks the claims/verify protocol.
         try:
             command = [sys.executable, str(ROOT / 'solution.py')]
             first = subprocess.run(command + ['--report', str(self.root / 'run.json'), '--run-mode', 'synthetic',
