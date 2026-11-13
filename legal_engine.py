@@ -50,16 +50,20 @@ class RetrievalEngine:
     """One reusable BM25 index and the same selected-context answer boundary."""
 
     def __init__(self, documents: Sequence[Document], passages: Sequence[Passage],
-                 client: Completer, *, top_k: int = 4, embedding_client=None, embedding_deadline=None):
-        from legal_search import EmbeddingSearchIndex, SearchIndex, tokenize
+                 client: Completer, *, top_k: int = 4, embedding_client=None, embedding_deadline=None,
+                 embedding_mode: str = 'vector'):
+        from legal_search import EmbeddingSearchIndex, HybridSearchIndex, SearchIndex, tokenize
         from legal_timeline import build_timeline
         from legal_retrieval import LongArticleIndex
 
         if type(top_k) is not int or top_k <= 0:
             raise ValueError('top_k должен быть положительным целым')
+        if embedding_mode not in ('vector', 'hybrid'):
+            raise ValueError('Неизвестный экспериментальный режим поиска')
         self._embedding_search = embedding_client is not None
+        optional_index = HybridSearchIndex if embedding_mode == 'hybrid' else EmbeddingSearchIndex
         self._index = (SearchIndex(documents, passages) if embedding_client is None else
-                       EmbeddingSearchIndex(documents, passages, embedding_client, deadline=embedding_deadline))
+                       optional_index(documents, passages, embedding_client, deadline=embedding_deadline))
         self._long_articles = LongArticleIndex(documents, passages)
         laws = [d for d in documents if d.kind is DocumentKind.LAW]
         self._law_index = SearchIndex(laws, [p for p in passages

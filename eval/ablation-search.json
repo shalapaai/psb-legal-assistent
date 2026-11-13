@@ -1,0 +1,2595 @@
+{
+  "task": "D3-B3",
+  "source_commit": "4e08d37f55c916432943bc8b194e6e378994ebcd",
+  "source_commit_scope": "base_HEAD; actual working code bound by runtime_sha256",
+  "runtime_sha256": {
+    "legal_batch.py": "f22a0965ec61cb227fd6a0b7e1e3230e7bfe977639104bd3c6d667c37190d791",
+    "legal_chunks.py": "ba666a65ece1694279e22bb5d4344eb72965c60bad1a28e687e4d16482d08ed1",
+    "legal_client.py": "0eeb627e821002d87222746caf4adcf598c9bc05830f4a9317ddc621febd5036",
+    "legal_config.py": "9c81e5318c0c09c43c26dd2e97f5caf60cb92fe8bdc49e8c23c19674315b80df",
+    "legal_contracts.py": "cc629cc263b74f844601c2f938041b177a9dce2a179440fad92fd392e82752a0",
+    "legal_embeddings.py": "504c5286b911d32a6b68a40f7a6b2842bda58e3512b87cf0e0448753379e7a18",
+    "legal_engine.py": "d4d7dd11ac540d33ffbeee73010a9772c5bfc3def6d7b97e99831773c9597d99",
+    "legal_entities.py": "eb8a53687a9fd0823b848806afe206f3feea714e014671c465ed38f48de475d2",
+    "legal_generation.py": "96fa2fbc77c40db278929a1962a5ea445129fbbbbd8ad09a97f5f2b2c0e73dd9",
+    "legal_history.py": "232876102f6923b1bf049290d99ec64380e765cd2b9de86f6dad3cf621db0856",
+    "legal_loader.py": "c35c36890210af09f1594295145fafe6d52d82be18e13f22ca1ef1599e093698",
+    "legal_observability.py": "1ea39871100cceeaf20f77e0bcd8bd722d8180e7040216a71b51885a22c3c680",
+    "legal_policy.py": "b2b7a265ba3a388a2d1f4bc2a6eb1b1323ab652dd13e4ea57536a25f359f7613",
+    "legal_render.py": "a60bb13c5dc3d645af7fd4620c6eb24739bc05f640b7e39452cf4339b44ed0e4",
+    "legal_retrieval.py": "d291a638b6ae7b7794c9310db246be8b56cf79a10e3683539f8898cddea84c2e",
+    "legal_search.py": "c3287d899e66bc34315156eb580c17063d1037cad5e9c9a172bef6bbcf64d799",
+    "legal_timeline.py": "ae67fbf72e156b55eb4752a208127cbb72cbcf9d82672ea28b93676b3d305e1a",
+    "legal_validate.py": "3c459fddded7a9ca19837d4a89417a6d3270013da5bd411921de9945c8080f27"
+  },
+  "dataset_sha256": {
+    "cases.jsonl": "f0e90bd9a6265d0c6b29275b3456ea6e816daaa1b2860d0ce6d7196d5ab89a8e",
+    "routing-cases.jsonl": "d4b501899a11916d65d95c67e430318e53cf88a755f36102286ffdc489dceec4",
+    "long-context-cases.jsonl": "f0c5c87c8a556edee8e9f75ae34d2bb3e61d269f3d9eb528abe9df569aa95430"
+  },
+  "corpus_sha256": "8c1ae12e16ac47d0005641a3a36e6ddb5c29f0f16528360cd27289a3aeacca34",
+  "scope": "Frozen source spans, conditions and routing; not LLM judge quality",
+  "parameters": {
+    "top_k": 4,
+    "fusion": "sum(1 / (60 + rank))",
+    "candidate_pool": "max(20, 4 * top_k)",
+    "exact_document_number_first": true
+  },
+  "modes": {
+    "bm25": {
+      "complete_dataset": true,
+      "groups": {
+        "cases.jsonl": {
+          "passed": 51,
+          "total": 51,
+          "evidence_covered": 99,
+          "evidence_total": 99,
+          "forbidden_cases": 0,
+          "unrecognized_missing_bodies": 0
+        },
+        "routing-cases.jsonl": {
+          "passed": 14,
+          "total": 14,
+          "evidence_covered": 16,
+          "evidence_total": 16,
+          "forbidden_cases": 0,
+          "unrecognized_missing_bodies": 0
+        },
+        "long-context-cases.jsonl": {
+          "passed": 10,
+          "total": 10,
+          "evidence_covered": 31,
+          "evidence_total": 31,
+          "forbidden_cases": 0,
+          "unrecognized_missing_bodies": 0
+        }
+      },
+      "passed": 75,
+      "total": 75,
+      "index_build_ms": 809.51,
+      "retrieval_and_message_assembly_ms": {
+        "total": 1636.961,
+        "median": 9.537,
+        "p95": 87.399
+      },
+      "vector_index_status": "not_requested",
+      "embedding_build_requests": 0,
+      "vector_used_queries": 0,
+      "bm25_fallback_queries": 0,
+      "mean_context_characters": 10910,
+      "cases": [
+        {
+          "group": "cases.jsonl",
+          "case_id": "demo-001",
+          "passed": true,
+          "evidence_total": 3,
+          "evidence_missing": [],
+          "forbidden_documents": [],
+          "missing_body_recognized": true,
+          "context_characters": 2838
+        },
+        {
+          "group": "cases.jsonl",
+          "case_id": "demo-002",
+          "passed": true,
+          "evidence_total": 1,
+          "evidence_missing": [],
+          "forbidden_documents": [],
+          "missing_body_recognized": true,
+          "context_characters": 7714
+        },
+        {
+          "group": "cases.jsonl",
+          "case_id": "demo-003",
+          "passed": true,
+          "evidence_total": 0,
+          "evidence_missing": [],
+          "forbidden_documents": [],
+          "missing_body_recognized": true,
+          "context_characters": 6383
+        },
+        {
+          "group": "cases.jsonl",
+          "case_id": "demo-004",
+          "passed": true,
+          "evidence_total": 2,
+          "evidence_missing": [],
+          "forbidden_documents": [],
+          "missing_body_recognized": true,
+          "context_characters": 2838
+        },
+        {
+          "group": "cases.jsonl",
+          "case_id": "demo-005",
+          "passed": true,
+          "evidence_total": 4,
+          "evidence_missing": [],
+          "forbidden_documents": [],
+          "missing_body_recognized": true,
+          "context_characters": 15578
+        },
+        {
+          "group": "cases.jsonl",
+          "case_id": "demo-006",
+          "passed": true,
+          "evidence_total": 2,
+          "evidence_missing": [],
+          "forbidden_documents": [],
+          "missing_body_recognized": true,
+          "context_characters": 5008
+        },
+        {
+          "group": "cases.jsonl",
+          "case_id": "demo-007",
+          "passed": true,
+          "evidence_total": 1,
+          "evidence_missing": [],
+          "forbidden_documents": [],
+          "missing_body_recognized": true,
+          "context_characters": 2838
+        },
+        {
+          "group": "cases.jsonl",
+          "case_id": "demo-008",
+          "passed": true,
+          "evidence_total": 1,
+          "evidence_missing": [],
+          "forbidden_documents": [],
+          "missing_body_recognized": true,
+          "context_characters": 5008
+        },
+        {
+          "group": "cases.jsonl",
+          "case_id": "demo-009",
+          "passed": true,
+          "evidence_total": 2,
+          "evidence_missing": [],
+          "forbidden_documents": [],
+          "missing_body_recognized": true,
+          "context_characters": 2770
+        },
+        {
+          "group": "cases.jsonl",
+          "case_id": "demo-010",
+          "passed": true,
+          "evidence_total": 1,
+          "evidence_missing": [],
+          "forbidden_documents": [],
+          "missing_body_recognized": true,
+          "context_characters": 5814
+        },
+        {
+          "group": "cases.jsonl",
+          "case_id": "demo-011",
+          "passed": true,
+          "evidence_total": 1,
+          "evidence_missing": [],
+          "forbidden_documents": [],
+          "missing_body_recognized": true,
+          "context_characters": 5814
+        },
+        {
+          "group": "cases.jsonl",
+          "case_id": "demo-012",
+          "passed": true,
+          "evidence_total": 1,
+          "evidence_missing": [],
+          "forbidden_documents": [],
+          "missing_body_recognized": true,
+          "context_characters": 14346
+        },
+        {
+          "group": "cases.jsonl",
+          "case_id": "demo-013",
+          "passed": true,
+          "evidence_total": 1,
+          "evidence_missing": [],
+          "forbidden_documents": [],
+          "missing_body_recognized": true,
+          "context_characters": 15589
+        },
+        {
+          "group": "cases.jsonl",
+          "case_id": "demo-014",
+          "passed": true,
+          "evidence_total": 2,
+          "evidence_missing": [],
+          "forbidden_documents": [],
+          "missing_body_recognized": true,
+          "context_characters": 14346
+        },
+        {
+          "group": "cases.jsonl",
+          "case_id": "demo-015",
+          "passed": true,
+          "evidence_total": 1,
+          "evidence_missing": [],
+          "forbidden_documents": [],
+          "missing_body_recognized": true,
+          "context_characters": 2838
+        },
+        {
+          "group": "cases.jsonl",
+          "case_id": "demo-016",
+          "passed": true,
+          "evidence_total": 1,
+          "evidence_missing": [],
+          "forbidden_documents": [],
+          "missing_body_recognized": true,
+          "context_characters": 5008
+        },
+        {
+          "group": "cases.jsonl",
+          "case_id": "demo-017",
+          "passed": true,
+          "evidence_total": 1,
+          "evidence_missing": [],
+          "forbidden_documents": [],
+          "missing_body_recognized": true,
+          "context_characters": 2770
+        },
+        {
+          "group": "cases.jsonl",
+          "case_id": "demo-018",
+          "passed": true,
+          "evidence_total": 1,
+          "evidence_missing": [],
+          "forbidden_documents": [],
+          "missing_body_recognized": true,
+          "context_characters": 12298
+        },
+        {
+          "group": "cases.jsonl",
+          "case_id": "dev-001",
+          "passed": true,
+          "evidence_total": 1,
+          "evidence_missing": [],
+          "forbidden_documents": [],
+          "missing_body_recognized": true,
+          "context_characters": 5008
+        },
+        {
+          "group": "cases.jsonl",
+          "case_id": "dev-002",
+          "passed": true,
+          "evidence_total": 2,
+          "evidence_missing": [],
+          "forbidden_documents": [],
+          "missing_body_recognized": true,
+          "context_characters": 2770
+        },
+        {
+          "group": "cases.jsonl",
+          "case_id": "dev-004",
+          "passed": true,
+          "evidence_total": 2,
+          "evidence_missing": [],
+          "forbidden_documents": [],
+          "missing_body_recognized": true,
+          "context_characters": 5008
+        },
+        {
+          "group": "cases.jsonl",
+          "case_id": "dev-005",
+          "passed": true,
+          "evidence_total": 3,
+          "evidence_missing": [],
+          "forbidden_documents": [],
+          "missing_body_recognized": true,
+          "context_characters": 5008
+        },
+        {
+          "group": "cases.jsonl",
+          "case_id": "dev-006",
+          "passed": true,
+          "evidence_total": 2,
+          "evidence_missing": [],
+          "forbidden_documents": [],
+          "missing_body_recognized": true,
+          "context_characters": 5008
+        },
+        {
+          "group": "cases.jsonl",
+          "case_id": "dev-007",
+          "passed": true,
+          "evidence_total": 2,
+          "evidence_missing": [],
+          "forbidden_documents": [],
+          "missing_body_recognized": true,
+          "context_characters": 5008
+        },
+        {
+          "group": "cases.jsonl",
+          "case_id": "dev-008",
+          "passed": true,
+          "evidence_total": 3,
+          "evidence_missing": [],
+          "forbidden_documents": [],
+          "missing_body_recognized": true,
+          "context_characters": 5008
+        },
+        {
+          "group": "cases.jsonl",
+          "case_id": "dev-009",
+          "passed": true,
+          "evidence_total": 2,
+          "evidence_missing": [],
+          "forbidden_documents": [],
+          "missing_body_recognized": true,
+          "context_characters": 5008
+        },
+        {
+          "group": "cases.jsonl",
+          "case_id": "dev-010",
+          "passed": true,
+          "evidence_total": 2,
+          "evidence_missing": [],
+          "forbidden_documents": [],
+          "missing_body_recognized": true,
+          "context_characters": 7778
+        },
+        {
+          "group": "cases.jsonl",
+          "case_id": "dev-011",
+          "passed": true,
+          "evidence_total": 2,
+          "evidence_missing": [],
+          "forbidden_documents": [],
+          "missing_body_recognized": true,
+          "context_characters": 2838
+        },
+        {
+          "group": "cases.jsonl",
+          "case_id": "dev-012",
+          "passed": true,
+          "evidence_total": 1,
+          "evidence_missing": [],
+          "forbidden_documents": [],
+          "missing_body_recognized": true,
+          "context_characters": 2770
+        },
+        {
+          "group": "cases.jsonl",
+          "case_id": "dev-013",
+          "passed": true,
+          "evidence_total": 4,
+          "evidence_missing": [],
+          "forbidden_documents": [],
+          "missing_body_recognized": true,
+          "context_characters": 12808
+        },
+        {
+          "group": "cases.jsonl",
+          "case_id": "dev-014",
+          "passed": true,
+          "evidence_total": 4,
+          "evidence_missing": [],
+          "forbidden_documents": [],
+          "missing_body_recognized": true,
+          "context_characters": 12740
+        },
+        {
+          "group": "cases.jsonl",
+          "case_id": "dev-015",
+          "passed": true,
+          "evidence_total": 1,
+          "evidence_missing": [],
+          "forbidden_documents": [],
+          "missing_body_recognized": true,
+          "context_characters": 9970
+        },
+        {
+          "group": "cases.jsonl",
+          "case_id": "dev-016",
+          "passed": true,
+          "evidence_total": 1,
+          "evidence_missing": [],
+          "forbidden_documents": [],
+          "missing_body_recognized": true,
+          "context_characters": 12808
+        },
+        {
+          "group": "cases.jsonl",
+          "case_id": "dev-017",
+          "passed": true,
+          "evidence_total": 3,
+          "evidence_missing": [],
+          "forbidden_documents": [],
+          "missing_body_recognized": true,
+          "context_characters": 15578
+        },
+        {
+          "group": "cases.jsonl",
+          "case_id": "dev-018",
+          "passed": true,
+          "evidence_total": 4,
+          "evidence_missing": [],
+          "forbidden_documents": [],
+          "missing_body_recognized": true,
+          "context_characters": 20277
+        },
+        {
+          "group": "cases.jsonl",
+          "case_id": "dev-019",
+          "passed": true,
+          "evidence_total": 4,
+          "evidence_missing": [],
+          "forbidden_documents": [],
+          "missing_body_recognized": true,
+          "context_characters": 27693
+        },
+        {
+          "group": "cases.jsonl",
+          "case_id": "dev-020",
+          "passed": true,
+          "evidence_total": 2,
+          "evidence_missing": [],
+          "forbidden_documents": [],
+          "missing_body_recognized": true,
+          "context_characters": 9970
+        },
+        {
+          "group": "cases.jsonl",
+          "case_id": "dev-021",
+          "passed": true,
+          "evidence_total": 2,
+          "evidence_missing": [],
+          "forbidden_documents": [],
+          "missing_body_recognized": true,
+          "context_characters": 13574
+        },
+        {
+          "group": "cases.jsonl",
+          "case_id": "dev-022",
+          "passed": true,
+          "evidence_total": 1,
+          "evidence_missing": [],
+          "forbidden_documents": [],
+          "missing_body_recognized": true,
+          "context_characters": 5008
+        },
+        {
+          "group": "cases.jsonl",
+          "case_id": "dev-023",
+          "passed": true,
+          "evidence_total": 1,
+          "evidence_missing": [],
+          "forbidden_documents": [],
+          "missing_body_recognized": true,
+          "context_characters": 2770
+        },
+        {
+          "group": "cases.jsonl",
+          "case_id": "dev-024",
+          "passed": true,
+          "evidence_total": 1,
+          "evidence_missing": [],
+          "forbidden_documents": [],
+          "missing_body_recognized": true,
+          "context_characters": 5008
+        },
+        {
+          "group": "cases.jsonl",
+          "case_id": "dev-025",
+          "passed": true,
+          "evidence_total": 10,
+          "evidence_missing": [],
+          "forbidden_documents": [],
+          "missing_body_recognized": true,
+          "context_characters": 16963
+        },
+        {
+          "group": "cases.jsonl",
+          "case_id": "dev-026",
+          "passed": true,
+          "evidence_total": 1,
+          "evidence_missing": [],
+          "forbidden_documents": [],
+          "missing_body_recognized": true,
+          "context_characters": 23872
+        },
+        {
+          "group": "cases.jsonl",
+          "case_id": "dev-027",
+          "passed": true,
+          "evidence_total": 1,
+          "evidence_missing": [],
+          "forbidden_documents": [],
+          "missing_body_recognized": true,
+          "context_characters": 13086
+        },
+        {
+          "group": "cases.jsonl",
+          "case_id": "dev-028",
+          "passed": true,
+          "evidence_total": 2,
+          "evidence_missing": [],
+          "forbidden_documents": [],
+          "missing_body_recognized": true,
+          "context_characters": 14346
+        },
+        {
+          "group": "cases.jsonl",
+          "case_id": "dev-029",
+          "passed": true,
+          "evidence_total": 1,
+          "evidence_missing": [],
+          "forbidden_documents": [],
+          "missing_body_recognized": true,
+          "context_characters": 10700
+        },
+        {
+          "group": "cases.jsonl",
+          "case_id": "dev-030",
+          "passed": true,
+          "evidence_total": 1,
+          "evidence_missing": [],
+          "forbidden_documents": [],
+          "missing_body_recognized": true,
+          "context_characters": 14213
+        },
+        {
+          "group": "cases.jsonl",
+          "case_id": "dev-033",
+          "passed": true,
+          "evidence_total": 2,
+          "evidence_missing": [],
+          "forbidden_documents": [],
+          "missing_body_recognized": true,
+          "context_characters": 14346
+        },
+        {
+          "group": "cases.jsonl",
+          "case_id": "dev-034",
+          "passed": true,
+          "evidence_total": 1,
+          "evidence_missing": [],
+          "forbidden_documents": [],
+          "missing_body_recognized": true,
+          "context_characters": 8355
+        },
+        {
+          "group": "cases.jsonl",
+          "case_id": "dev-035",
+          "passed": true,
+          "evidence_total": 1,
+          "evidence_missing": [],
+          "forbidden_documents": [],
+          "missing_body_recognized": true,
+          "context_characters": 5008
+        },
+        {
+          "group": "cases.jsonl",
+          "case_id": "dev-036",
+          "passed": true,
+          "evidence_total": 3,
+          "evidence_missing": [],
+          "forbidden_documents": [],
+          "missing_body_recognized": true,
+          "context_characters": 5008
+        },
+        {
+          "group": "routing-cases.jsonl",
+          "case_id": "shift-labor",
+          "passed": true,
+          "evidence_total": 1,
+          "evidence_missing": [],
+          "forbidden_documents": [],
+          "missing_body_recognized": true,
+          "context_characters": 7714
+        },
+        {
+          "group": "routing-cases.jsonl",
+          "case_id": "shift-tax",
+          "passed": true,
+          "evidence_total": 1,
+          "evidence_missing": [],
+          "forbidden_documents": [],
+          "missing_body_recognized": true,
+          "context_characters": 6153
+        },
+        {
+          "group": "routing-cases.jsonl",
+          "case_id": "followup-payment",
+          "passed": true,
+          "evidence_total": 1,
+          "evidence_missing": [],
+          "forbidden_documents": [],
+          "missing_body_recognized": true,
+          "context_characters": 5008
+        },
+        {
+          "group": "routing-cases.jsonl",
+          "case_id": "followup-specification",
+          "passed": true,
+          "evidence_total": 1,
+          "evidence_missing": [],
+          "forbidden_documents": [],
+          "missing_body_recognized": true,
+          "context_characters": 5008
+        },
+        {
+          "group": "routing-cases.jsonl",
+          "case_id": "direct-contract",
+          "passed": true,
+          "evidence_total": 1,
+          "evidence_missing": [],
+          "forbidden_documents": [],
+          "missing_body_recognized": true,
+          "context_characters": 2770
+        },
+        {
+          "group": "routing-cases.jsonl",
+          "case_id": "mixed-labor",
+          "passed": true,
+          "evidence_total": 2,
+          "evidence_missing": [],
+          "forbidden_documents": [],
+          "missing_body_recognized": true,
+          "context_characters": 5590
+        },
+        {
+          "group": "routing-cases.jsonl",
+          "case_id": "mixed-tax",
+          "passed": true,
+          "evidence_total": 2,
+          "evidence_missing": [],
+          "forbidden_documents": [],
+          "missing_body_recognized": true,
+          "context_characters": 8409
+        },
+        {
+          "group": "routing-cases.jsonl",
+          "case_id": "historical-regulation",
+          "passed": true,
+          "evidence_total": 1,
+          "evidence_missing": [],
+          "forbidden_documents": [],
+          "missing_body_recognized": true,
+          "context_characters": 12808
+        },
+        {
+          "group": "routing-cases.jsonl",
+          "case_id": "foreign-regulation",
+          "passed": true,
+          "evidence_total": 1,
+          "evidence_missing": [],
+          "forbidden_documents": [],
+          "missing_body_recognized": true,
+          "context_characters": 4962
+        },
+        {
+          "group": "routing-cases.jsonl",
+          "case_id": "comparison-full",
+          "passed": true,
+          "evidence_total": 2,
+          "evidence_missing": [],
+          "forbidden_documents": [],
+          "missing_body_recognized": true,
+          "context_characters": 7778
+        },
+        {
+          "group": "routing-cases.jsonl",
+          "case_id": "comparison-abbreviated",
+          "passed": true,
+          "evidence_total": 2,
+          "evidence_missing": [],
+          "forbidden_documents": [],
+          "missing_body_recognized": true,
+          "context_characters": 7778
+        },
+        {
+          "group": "routing-cases.jsonl",
+          "case_id": "explicit-scope",
+          "passed": true,
+          "evidence_total": 1,
+          "evidence_missing": [],
+          "forbidden_documents": [],
+          "missing_body_recognized": true,
+          "context_characters": 2838
+        },
+        {
+          "group": "routing-cases.jsonl",
+          "case_id": "ambiguous",
+          "passed": true,
+          "evidence_total": 0,
+          "evidence_missing": [],
+          "forbidden_documents": [],
+          "missing_body_recognized": true,
+          "context_characters": 0
+        },
+        {
+          "group": "routing-cases.jsonl",
+          "case_id": "conflict",
+          "passed": true,
+          "evidence_total": 0,
+          "evidence_missing": [],
+          "forbidden_documents": [],
+          "missing_body_recognized": true,
+          "context_characters": 0
+        },
+        {
+          "group": "long-context-cases.jsonl",
+          "case_id": "vat-transport",
+          "passed": true,
+          "evidence_total": 4,
+          "evidence_missing": [],
+          "forbidden_documents": [],
+          "missing_body_recognized": true,
+          "context_characters": 27191
+        },
+        {
+          "group": "long-context-cases.jsonl",
+          "case_id": "vat-export",
+          "passed": true,
+          "evidence_total": 3,
+          "evidence_missing": [],
+          "forbidden_documents": [],
+          "missing_body_recognized": true,
+          "context_characters": 31170
+        },
+        {
+          "group": "long-context-cases.jsonl",
+          "case_id": "vat-space",
+          "passed": true,
+          "evidence_total": 3,
+          "evidence_missing": [],
+          "forbidden_documents": [],
+          "missing_body_recognized": true,
+          "context_characters": 31965
+        },
+        {
+          "group": "long-context-cases.jsonl",
+          "case_id": "vat-food",
+          "passed": true,
+          "evidence_total": 3,
+          "evidence_missing": [],
+          "forbidden_documents": [],
+          "missing_body_recognized": true,
+          "context_characters": 24134
+        },
+        {
+          "group": "long-context-cases.jsonl",
+          "case_id": "vat-usn",
+          "passed": true,
+          "evidence_total": 3,
+          "evidence_missing": [],
+          "forbidden_documents": [],
+          "missing_body_recognized": true,
+          "context_characters": 31018
+        },
+        {
+          "group": "long-context-cases.jsonl",
+          "case_id": "profit-it",
+          "passed": true,
+          "evidence_total": 3,
+          "evidence_missing": [],
+          "forbidden_documents": [],
+          "missing_body_recognized": true,
+          "context_characters": 31878
+        },
+        {
+          "group": "long-context-cases.jsonl",
+          "case_id": "profit-dividend",
+          "passed": true,
+          "evidence_total": 4,
+          "evidence_missing": [],
+          "forbidden_documents": [],
+          "missing_body_recognized": true,
+          "context_characters": 28774
+        },
+        {
+          "group": "long-context-cases.jsonl",
+          "case_id": "profit-bonds",
+          "passed": true,
+          "evidence_total": 4,
+          "evidence_missing": [],
+          "forbidden_documents": [],
+          "missing_body_recognized": true,
+          "context_characters": 29631
+        },
+        {
+          "group": "long-context-cases.jsonl",
+          "case_id": "profit-shares",
+          "passed": true,
+          "evidence_total": 3,
+          "evidence_missing": [],
+          "forbidden_documents": [],
+          "missing_body_recognized": true,
+          "context_characters": 18649
+        },
+        {
+          "group": "long-context-cases.jsonl",
+          "case_id": "missing-body",
+          "passed": true,
+          "evidence_total": 1,
+          "evidence_missing": [],
+          "forbidden_documents": [],
+          "missing_body_recognized": true,
+          "context_characters": 31931
+        }
+      ]
+    },
+    "hybrid_no_access": {
+      "complete_dataset": true,
+      "groups": {
+        "cases.jsonl": {
+          "passed": 51,
+          "total": 51,
+          "evidence_covered": 99,
+          "evidence_total": 99,
+          "forbidden_cases": 0,
+          "unrecognized_missing_bodies": 0
+        },
+        "routing-cases.jsonl": {
+          "passed": 14,
+          "total": 14,
+          "evidence_covered": 16,
+          "evidence_total": 16,
+          "forbidden_cases": 0,
+          "unrecognized_missing_bodies": 0
+        },
+        "long-context-cases.jsonl": {
+          "passed": 10,
+          "total": 10,
+          "evidence_covered": 31,
+          "evidence_total": 31,
+          "forbidden_cases": 0,
+          "unrecognized_missing_bodies": 0
+        }
+      },
+      "passed": 75,
+      "total": 75,
+      "index_build_ms": 855.811,
+      "retrieval_and_message_assembly_ms": {
+        "total": 1572.729,
+        "median": 9.315,
+        "p95": 85.408
+      },
+      "vector_index_status": "not_configured",
+      "embedding_build_requests": 0,
+      "vector_used_queries": 0,
+      "bm25_fallback_queries": 73,
+      "mean_context_characters": 10910,
+      "cases": [
+        {
+          "group": "cases.jsonl",
+          "case_id": "demo-001",
+          "passed": true,
+          "evidence_total": 3,
+          "evidence_missing": [],
+          "forbidden_documents": [],
+          "missing_body_recognized": true,
+          "context_characters": 2838
+        },
+        {
+          "group": "cases.jsonl",
+          "case_id": "demo-002",
+          "passed": true,
+          "evidence_total": 1,
+          "evidence_missing": [],
+          "forbidden_documents": [],
+          "missing_body_recognized": true,
+          "context_characters": 7714
+        },
+        {
+          "group": "cases.jsonl",
+          "case_id": "demo-003",
+          "passed": true,
+          "evidence_total": 0,
+          "evidence_missing": [],
+          "forbidden_documents": [],
+          "missing_body_recognized": true,
+          "context_characters": 6383
+        },
+        {
+          "group": "cases.jsonl",
+          "case_id": "demo-004",
+          "passed": true,
+          "evidence_total": 2,
+          "evidence_missing": [],
+          "forbidden_documents": [],
+          "missing_body_recognized": true,
+          "context_characters": 2838
+        },
+        {
+          "group": "cases.jsonl",
+          "case_id": "demo-005",
+          "passed": true,
+          "evidence_total": 4,
+          "evidence_missing": [],
+          "forbidden_documents": [],
+          "missing_body_recognized": true,
+          "context_characters": 15578
+        },
+        {
+          "group": "cases.jsonl",
+          "case_id": "demo-006",
+          "passed": true,
+          "evidence_total": 2,
+          "evidence_missing": [],
+          "forbidden_documents": [],
+          "missing_body_recognized": true,
+          "context_characters": 5008
+        },
+        {
+          "group": "cases.jsonl",
+          "case_id": "demo-007",
+          "passed": true,
+          "evidence_total": 1,
+          "evidence_missing": [],
+          "forbidden_documents": [],
+          "missing_body_recognized": true,
+          "context_characters": 2838
+        },
+        {
+          "group": "cases.jsonl",
+          "case_id": "demo-008",
+          "passed": true,
+          "evidence_total": 1,
+          "evidence_missing": [],
+          "forbidden_documents": [],
+          "missing_body_recognized": true,
+          "context_characters": 5008
+        },
+        {
+          "group": "cases.jsonl",
+          "case_id": "demo-009",
+          "passed": true,
+          "evidence_total": 2,
+          "evidence_missing": [],
+          "forbidden_documents": [],
+          "missing_body_recognized": true,
+          "context_characters": 2770
+        },
+        {
+          "group": "cases.jsonl",
+          "case_id": "demo-010",
+          "passed": true,
+          "evidence_total": 1,
+          "evidence_missing": [],
+          "forbidden_documents": [],
+          "missing_body_recognized": true,
+          "context_characters": 5814
+        },
+        {
+          "group": "cases.jsonl",
+          "case_id": "demo-011",
+          "passed": true,
+          "evidence_total": 1,
+          "evidence_missing": [],
+          "forbidden_documents": [],
+          "missing_body_recognized": true,
+          "context_characters": 5814
+        },
+        {
+          "group": "cases.jsonl",
+          "case_id": "demo-012",
+          "passed": true,
+          "evidence_total": 1,
+          "evidence_missing": [],
+          "forbidden_documents": [],
+          "missing_body_recognized": true,
+          "context_characters": 14346
+        },
+        {
+          "group": "cases.jsonl",
+          "case_id": "demo-013",
+          "passed": true,
+          "evidence_total": 1,
+          "evidence_missing": [],
+          "forbidden_documents": [],
+          "missing_body_recognized": true,
+          "context_characters": 15589
+        },
+        {
+          "group": "cases.jsonl",
+          "case_id": "demo-014",
+          "passed": true,
+          "evidence_total": 2,
+          "evidence_missing": [],
+          "forbidden_documents": [],
+          "missing_body_recognized": true,
+          "context_characters": 14346
+        },
+        {
+          "group": "cases.jsonl",
+          "case_id": "demo-015",
+          "passed": true,
+          "evidence_total": 1,
+          "evidence_missing": [],
+          "forbidden_documents": [],
+          "missing_body_recognized": true,
+          "context_characters": 2838
+        },
+        {
+          "group": "cases.jsonl",
+          "case_id": "demo-016",
+          "passed": true,
+          "evidence_total": 1,
+          "evidence_missing": [],
+          "forbidden_documents": [],
+          "missing_body_recognized": true,
+          "context_characters": 5008
+        },
+        {
+          "group": "cases.jsonl",
+          "case_id": "demo-017",
+          "passed": true,
+          "evidence_total": 1,
+          "evidence_missing": [],
+          "forbidden_documents": [],
+          "missing_body_recognized": true,
+          "context_characters": 2770
+        },
+        {
+          "group": "cases.jsonl",
+          "case_id": "demo-018",
+          "passed": true,
+          "evidence_total": 1,
+          "evidence_missing": [],
+          "forbidden_documents": [],
+          "missing_body_recognized": true,
+          "context_characters": 12298
+        },
+        {
+          "group": "cases.jsonl",
+          "case_id": "dev-001",
+          "passed": true,
+          "evidence_total": 1,
+          "evidence_missing": [],
+          "forbidden_documents": [],
+          "missing_body_recognized": true,
+          "context_characters": 5008
+        },
+        {
+          "group": "cases.jsonl",
+          "case_id": "dev-002",
+          "passed": true,
+          "evidence_total": 2,
+          "evidence_missing": [],
+          "forbidden_documents": [],
+          "missing_body_recognized": true,
+          "context_characters": 2770
+        },
+        {
+          "group": "cases.jsonl",
+          "case_id": "dev-004",
+          "passed": true,
+          "evidence_total": 2,
+          "evidence_missing": [],
+          "forbidden_documents": [],
+          "missing_body_recognized": true,
+          "context_characters": 5008
+        },
+        {
+          "group": "cases.jsonl",
+          "case_id": "dev-005",
+          "passed": true,
+          "evidence_total": 3,
+          "evidence_missing": [],
+          "forbidden_documents": [],
+          "missing_body_recognized": true,
+          "context_characters": 5008
+        },
+        {
+          "group": "cases.jsonl",
+          "case_id": "dev-006",
+          "passed": true,
+          "evidence_total": 2,
+          "evidence_missing": [],
+          "forbidden_documents": [],
+          "missing_body_recognized": true,
+          "context_characters": 5008
+        },
+        {
+          "group": "cases.jsonl",
+          "case_id": "dev-007",
+          "passed": true,
+          "evidence_total": 2,
+          "evidence_missing": [],
+          "forbidden_documents": [],
+          "missing_body_recognized": true,
+          "context_characters": 5008
+        },
+        {
+          "group": "cases.jsonl",
+          "case_id": "dev-008",
+          "passed": true,
+          "evidence_total": 3,
+          "evidence_missing": [],
+          "forbidden_documents": [],
+          "missing_body_recognized": true,
+          "context_characters": 5008
+        },
+        {
+          "group": "cases.jsonl",
+          "case_id": "dev-009",
+          "passed": true,
+          "evidence_total": 2,
+          "evidence_missing": [],
+          "forbidden_documents": [],
+          "missing_body_recognized": true,
+          "context_characters": 5008
+        },
+        {
+          "group": "cases.jsonl",
+          "case_id": "dev-010",
+          "passed": true,
+          "evidence_total": 2,
+          "evidence_missing": [],
+          "forbidden_documents": [],
+          "missing_body_recognized": true,
+          "context_characters": 7778
+        },
+        {
+          "group": "cases.jsonl",
+          "case_id": "dev-011",
+          "passed": true,
+          "evidence_total": 2,
+          "evidence_missing": [],
+          "forbidden_documents": [],
+          "missing_body_recognized": true,
+          "context_characters": 2838
+        },
+        {
+          "group": "cases.jsonl",
+          "case_id": "dev-012",
+          "passed": true,
+          "evidence_total": 1,
+          "evidence_missing": [],
+          "forbidden_documents": [],
+          "missing_body_recognized": true,
+          "context_characters": 2770
+        },
+        {
+          "group": "cases.jsonl",
+          "case_id": "dev-013",
+          "passed": true,
+          "evidence_total": 4,
+          "evidence_missing": [],
+          "forbidden_documents": [],
+          "missing_body_recognized": true,
+          "context_characters": 12808
+        },
+        {
+          "group": "cases.jsonl",
+          "case_id": "dev-014",
+          "passed": true,
+          "evidence_total": 4,
+          "evidence_missing": [],
+          "forbidden_documents": [],
+          "missing_body_recognized": true,
+          "context_characters": 12740
+        },
+        {
+          "group": "cases.jsonl",
+          "case_id": "dev-015",
+          "passed": true,
+          "evidence_total": 1,
+          "evidence_missing": [],
+          "forbidden_documents": [],
+          "missing_body_recognized": true,
+          "context_characters": 9970
+        },
+        {
+          "group": "cases.jsonl",
+          "case_id": "dev-016",
+          "passed": true,
+          "evidence_total": 1,
+          "evidence_missing": [],
+          "forbidden_documents": [],
+          "missing_body_recognized": true,
+          "context_characters": 12808
+        },
+        {
+          "group": "cases.jsonl",
+          "case_id": "dev-017",
+          "passed": true,
+          "evidence_total": 3,
+          "evidence_missing": [],
+          "forbidden_documents": [],
+          "missing_body_recognized": true,
+          "context_characters": 15578
+        },
+        {
+          "group": "cases.jsonl",
+          "case_id": "dev-018",
+          "passed": true,
+          "evidence_total": 4,
+          "evidence_missing": [],
+          "forbidden_documents": [],
+          "missing_body_recognized": true,
+          "context_characters": 20277
+        },
+        {
+          "group": "cases.jsonl",
+          "case_id": "dev-019",
+          "passed": true,
+          "evidence_total": 4,
+          "evidence_missing": [],
+          "forbidden_documents": [],
+          "missing_body_recognized": true,
+          "context_characters": 27693
+        },
+        {
+          "group": "cases.jsonl",
+          "case_id": "dev-020",
+          "passed": true,
+          "evidence_total": 2,
+          "evidence_missing": [],
+          "forbidden_documents": [],
+          "missing_body_recognized": true,
+          "context_characters": 9970
+        },
+        {
+          "group": "cases.jsonl",
+          "case_id": "dev-021",
+          "passed": true,
+          "evidence_total": 2,
+          "evidence_missing": [],
+          "forbidden_documents": [],
+          "missing_body_recognized": true,
+          "context_characters": 13574
+        },
+        {
+          "group": "cases.jsonl",
+          "case_id": "dev-022",
+          "passed": true,
+          "evidence_total": 1,
+          "evidence_missing": [],
+          "forbidden_documents": [],
+          "missing_body_recognized": true,
+          "context_characters": 5008
+        },
+        {
+          "group": "cases.jsonl",
+          "case_id": "dev-023",
+          "passed": true,
+          "evidence_total": 1,
+          "evidence_missing": [],
+          "forbidden_documents": [],
+          "missing_body_recognized": true,
+          "context_characters": 2770
+        },
+        {
+          "group": "cases.jsonl",
+          "case_id": "dev-024",
+          "passed": true,
+          "evidence_total": 1,
+          "evidence_missing": [],
+          "forbidden_documents": [],
+          "missing_body_recognized": true,
+          "context_characters": 5008
+        },
+        {
+          "group": "cases.jsonl",
+          "case_id": "dev-025",
+          "passed": true,
+          "evidence_total": 10,
+          "evidence_missing": [],
+          "forbidden_documents": [],
+          "missing_body_recognized": true,
+          "context_characters": 16963
+        },
+        {
+          "group": "cases.jsonl",
+          "case_id": "dev-026",
+          "passed": true,
+          "evidence_total": 1,
+          "evidence_missing": [],
+          "forbidden_documents": [],
+          "missing_body_recognized": true,
+          "context_characters": 23872
+        },
+        {
+          "group": "cases.jsonl",
+          "case_id": "dev-027",
+          "passed": true,
+          "evidence_total": 1,
+          "evidence_missing": [],
+          "forbidden_documents": [],
+          "missing_body_recognized": true,
+          "context_characters": 13086
+        },
+        {
+          "group": "cases.jsonl",
+          "case_id": "dev-028",
+          "passed": true,
+          "evidence_total": 2,
+          "evidence_missing": [],
+          "forbidden_documents": [],
+          "missing_body_recognized": true,
+          "context_characters": 14346
+        },
+        {
+          "group": "cases.jsonl",
+          "case_id": "dev-029",
+          "passed": true,
+          "evidence_total": 1,
+          "evidence_missing": [],
+          "forbidden_documents": [],
+          "missing_body_recognized": true,
+          "context_characters": 10700
+        },
+        {
+          "group": "cases.jsonl",
+          "case_id": "dev-030",
+          "passed": true,
+          "evidence_total": 1,
+          "evidence_missing": [],
+          "forbidden_documents": [],
+          "missing_body_recognized": true,
+          "context_characters": 14213
+        },
+        {
+          "group": "cases.jsonl",
+          "case_id": "dev-033",
+          "passed": true,
+          "evidence_total": 2,
+          "evidence_missing": [],
+          "forbidden_documents": [],
+          "missing_body_recognized": true,
+          "context_characters": 14346
+        },
+        {
+          "group": "cases.jsonl",
+          "case_id": "dev-034",
+          "passed": true,
+          "evidence_total": 1,
+          "evidence_missing": [],
+          "forbidden_documents": [],
+          "missing_body_recognized": true,
+          "context_characters": 8355
+        },
+        {
+          "group": "cases.jsonl",
+          "case_id": "dev-035",
+          "passed": true,
+          "evidence_total": 1,
+          "evidence_missing": [],
+          "forbidden_documents": [],
+          "missing_body_recognized": true,
+          "context_characters": 5008
+        },
+        {
+          "group": "cases.jsonl",
+          "case_id": "dev-036",
+          "passed": true,
+          "evidence_total": 3,
+          "evidence_missing": [],
+          "forbidden_documents": [],
+          "missing_body_recognized": true,
+          "context_characters": 5008
+        },
+        {
+          "group": "routing-cases.jsonl",
+          "case_id": "shift-labor",
+          "passed": true,
+          "evidence_total": 1,
+          "evidence_missing": [],
+          "forbidden_documents": [],
+          "missing_body_recognized": true,
+          "context_characters": 7714
+        },
+        {
+          "group": "routing-cases.jsonl",
+          "case_id": "shift-tax",
+          "passed": true,
+          "evidence_total": 1,
+          "evidence_missing": [],
+          "forbidden_documents": [],
+          "missing_body_recognized": true,
+          "context_characters": 6153
+        },
+        {
+          "group": "routing-cases.jsonl",
+          "case_id": "followup-payment",
+          "passed": true,
+          "evidence_total": 1,
+          "evidence_missing": [],
+          "forbidden_documents": [],
+          "missing_body_recognized": true,
+          "context_characters": 5008
+        },
+        {
+          "group": "routing-cases.jsonl",
+          "case_id": "followup-specification",
+          "passed": true,
+          "evidence_total": 1,
+          "evidence_missing": [],
+          "forbidden_documents": [],
+          "missing_body_recognized": true,
+          "context_characters": 5008
+        },
+        {
+          "group": "routing-cases.jsonl",
+          "case_id": "direct-contract",
+          "passed": true,
+          "evidence_total": 1,
+          "evidence_missing": [],
+          "forbidden_documents": [],
+          "missing_body_recognized": true,
+          "context_characters": 2770
+        },
+        {
+          "group": "routing-cases.jsonl",
+          "case_id": "mixed-labor",
+          "passed": true,
+          "evidence_total": 2,
+          "evidence_missing": [],
+          "forbidden_documents": [],
+          "missing_body_recognized": true,
+          "context_characters": 5590
+        },
+        {
+          "group": "routing-cases.jsonl",
+          "case_id": "mixed-tax",
+          "passed": true,
+          "evidence_total": 2,
+          "evidence_missing": [],
+          "forbidden_documents": [],
+          "missing_body_recognized": true,
+          "context_characters": 8409
+        },
+        {
+          "group": "routing-cases.jsonl",
+          "case_id": "historical-regulation",
+          "passed": true,
+          "evidence_total": 1,
+          "evidence_missing": [],
+          "forbidden_documents": [],
+          "missing_body_recognized": true,
+          "context_characters": 12808
+        },
+        {
+          "group": "routing-cases.jsonl",
+          "case_id": "foreign-regulation",
+          "passed": true,
+          "evidence_total": 1,
+          "evidence_missing": [],
+          "forbidden_documents": [],
+          "missing_body_recognized": true,
+          "context_characters": 4962
+        },
+        {
+          "group": "routing-cases.jsonl",
+          "case_id": "comparison-full",
+          "passed": true,
+          "evidence_total": 2,
+          "evidence_missing": [],
+          "forbidden_documents": [],
+          "missing_body_recognized": true,
+          "context_characters": 7778
+        },
+        {
+          "group": "routing-cases.jsonl",
+          "case_id": "comparison-abbreviated",
+          "passed": true,
+          "evidence_total": 2,
+          "evidence_missing": [],
+          "forbidden_documents": [],
+          "missing_body_recognized": true,
+          "context_characters": 7778
+        },
+        {
+          "group": "routing-cases.jsonl",
+          "case_id": "explicit-scope",
+          "passed": true,
+          "evidence_total": 1,
+          "evidence_missing": [],
+          "forbidden_documents": [],
+          "missing_body_recognized": true,
+          "context_characters": 2838
+        },
+        {
+          "group": "routing-cases.jsonl",
+          "case_id": "ambiguous",
+          "passed": true,
+          "evidence_total": 0,
+          "evidence_missing": [],
+          "forbidden_documents": [],
+          "missing_body_recognized": true,
+          "context_characters": 0
+        },
+        {
+          "group": "routing-cases.jsonl",
+          "case_id": "conflict",
+          "passed": true,
+          "evidence_total": 0,
+          "evidence_missing": [],
+          "forbidden_documents": [],
+          "missing_body_recognized": true,
+          "context_characters": 0
+        },
+        {
+          "group": "long-context-cases.jsonl",
+          "case_id": "vat-transport",
+          "passed": true,
+          "evidence_total": 4,
+          "evidence_missing": [],
+          "forbidden_documents": [],
+          "missing_body_recognized": true,
+          "context_characters": 27191
+        },
+        {
+          "group": "long-context-cases.jsonl",
+          "case_id": "vat-export",
+          "passed": true,
+          "evidence_total": 3,
+          "evidence_missing": [],
+          "forbidden_documents": [],
+          "missing_body_recognized": true,
+          "context_characters": 31170
+        },
+        {
+          "group": "long-context-cases.jsonl",
+          "case_id": "vat-space",
+          "passed": true,
+          "evidence_total": 3,
+          "evidence_missing": [],
+          "forbidden_documents": [],
+          "missing_body_recognized": true,
+          "context_characters": 31965
+        },
+        {
+          "group": "long-context-cases.jsonl",
+          "case_id": "vat-food",
+          "passed": true,
+          "evidence_total": 3,
+          "evidence_missing": [],
+          "forbidden_documents": [],
+          "missing_body_recognized": true,
+          "context_characters": 24134
+        },
+        {
+          "group": "long-context-cases.jsonl",
+          "case_id": "vat-usn",
+          "passed": true,
+          "evidence_total": 3,
+          "evidence_missing": [],
+          "forbidden_documents": [],
+          "missing_body_recognized": true,
+          "context_characters": 31018
+        },
+        {
+          "group": "long-context-cases.jsonl",
+          "case_id": "profit-it",
+          "passed": true,
+          "evidence_total": 3,
+          "evidence_missing": [],
+          "forbidden_documents": [],
+          "missing_body_recognized": true,
+          "context_characters": 31878
+        },
+        {
+          "group": "long-context-cases.jsonl",
+          "case_id": "profit-dividend",
+          "passed": true,
+          "evidence_total": 4,
+          "evidence_missing": [],
+          "forbidden_documents": [],
+          "missing_body_recognized": true,
+          "context_characters": 28774
+        },
+        {
+          "group": "long-context-cases.jsonl",
+          "case_id": "profit-bonds",
+          "passed": true,
+          "evidence_total": 4,
+          "evidence_missing": [],
+          "forbidden_documents": [],
+          "missing_body_recognized": true,
+          "context_characters": 29631
+        },
+        {
+          "group": "long-context-cases.jsonl",
+          "case_id": "profit-shares",
+          "passed": true,
+          "evidence_total": 3,
+          "evidence_missing": [],
+          "forbidden_documents": [],
+          "missing_body_recognized": true,
+          "context_characters": 18649
+        },
+        {
+          "group": "long-context-cases.jsonl",
+          "case_id": "missing-body",
+          "passed": true,
+          "evidence_total": 1,
+          "evidence_missing": [],
+          "forbidden_documents": [],
+          "missing_body_recognized": true,
+          "context_characters": 31931
+        }
+      ]
+    },
+    "hybrid_synthetic": {
+      "complete_dataset": true,
+      "groups": {
+        "cases.jsonl": {
+          "passed": 51,
+          "total": 51,
+          "evidence_covered": 99,
+          "evidence_total": 99,
+          "forbidden_cases": 0,
+          "unrecognized_missing_bodies": 0
+        },
+        "routing-cases.jsonl": {
+          "passed": 14,
+          "total": 14,
+          "evidence_covered": 16,
+          "evidence_total": 16,
+          "forbidden_cases": 0,
+          "unrecognized_missing_bodies": 0
+        },
+        "long-context-cases.jsonl": {
+          "passed": 9,
+          "total": 10,
+          "evidence_covered": 29,
+          "evidence_total": 31,
+          "forbidden_cases": 0,
+          "unrecognized_missing_bodies": 0
+        }
+      },
+      "passed": 74,
+      "total": 75,
+      "index_build_ms": 834.678,
+      "retrieval_and_message_assembly_ms": {
+        "total": 5711.758,
+        "median": 73.295,
+        "p95": 128.98
+      },
+      "vector_index_status": "ready",
+      "embedding_build_requests": 65,
+      "vector_used_queries": 73,
+      "bm25_fallback_queries": 0,
+      "mean_context_characters": 17014,
+      "cases": [
+        {
+          "group": "cases.jsonl",
+          "case_id": "demo-001",
+          "passed": true,
+          "evidence_total": 3,
+          "evidence_missing": [],
+          "forbidden_documents": [],
+          "missing_body_recognized": true,
+          "context_characters": 2838
+        },
+        {
+          "group": "cases.jsonl",
+          "case_id": "demo-002",
+          "passed": true,
+          "evidence_total": 1,
+          "evidence_missing": [],
+          "forbidden_documents": [],
+          "missing_body_recognized": true,
+          "context_characters": 31895
+        },
+        {
+          "group": "cases.jsonl",
+          "case_id": "demo-003",
+          "passed": true,
+          "evidence_total": 0,
+          "evidence_missing": [],
+          "forbidden_documents": [],
+          "missing_body_recognized": true,
+          "context_characters": 31973
+        },
+        {
+          "group": "cases.jsonl",
+          "case_id": "demo-004",
+          "passed": true,
+          "evidence_total": 2,
+          "evidence_missing": [],
+          "forbidden_documents": [],
+          "missing_body_recognized": true,
+          "context_characters": 2838
+        },
+        {
+          "group": "cases.jsonl",
+          "case_id": "demo-005",
+          "passed": true,
+          "evidence_total": 4,
+          "evidence_missing": [],
+          "forbidden_documents": [],
+          "missing_body_recognized": true,
+          "context_characters": 31944
+        },
+        {
+          "group": "cases.jsonl",
+          "case_id": "demo-006",
+          "passed": true,
+          "evidence_total": 2,
+          "evidence_missing": [],
+          "forbidden_documents": [],
+          "missing_body_recognized": true,
+          "context_characters": 5008
+        },
+        {
+          "group": "cases.jsonl",
+          "case_id": "demo-007",
+          "passed": true,
+          "evidence_total": 1,
+          "evidence_missing": [],
+          "forbidden_documents": [],
+          "missing_body_recognized": true,
+          "context_characters": 2838
+        },
+        {
+          "group": "cases.jsonl",
+          "case_id": "demo-008",
+          "passed": true,
+          "evidence_total": 1,
+          "evidence_missing": [],
+          "forbidden_documents": [],
+          "missing_body_recognized": true,
+          "context_characters": 5008
+        },
+        {
+          "group": "cases.jsonl",
+          "case_id": "demo-009",
+          "passed": true,
+          "evidence_total": 2,
+          "evidence_missing": [],
+          "forbidden_documents": [],
+          "missing_body_recognized": true,
+          "context_characters": 2770
+        },
+        {
+          "group": "cases.jsonl",
+          "case_id": "demo-010",
+          "passed": true,
+          "evidence_total": 1,
+          "evidence_missing": [],
+          "forbidden_documents": [],
+          "missing_body_recognized": true,
+          "context_characters": 31309
+        },
+        {
+          "group": "cases.jsonl",
+          "case_id": "demo-011",
+          "passed": true,
+          "evidence_total": 1,
+          "evidence_missing": [],
+          "forbidden_documents": [],
+          "missing_body_recognized": true,
+          "context_characters": 27675
+        },
+        {
+          "group": "cases.jsonl",
+          "case_id": "demo-012",
+          "passed": true,
+          "evidence_total": 1,
+          "evidence_missing": [],
+          "forbidden_documents": [],
+          "missing_body_recognized": true,
+          "context_characters": 30970
+        },
+        {
+          "group": "cases.jsonl",
+          "case_id": "demo-013",
+          "passed": true,
+          "evidence_total": 1,
+          "evidence_missing": [],
+          "forbidden_documents": [],
+          "missing_body_recognized": true,
+          "context_characters": 18427
+        },
+        {
+          "group": "cases.jsonl",
+          "case_id": "demo-014",
+          "passed": true,
+          "evidence_total": 2,
+          "evidence_missing": [],
+          "forbidden_documents": [],
+          "missing_body_recognized": true,
+          "context_characters": 20507
+        },
+        {
+          "group": "cases.jsonl",
+          "case_id": "demo-015",
+          "passed": true,
+          "evidence_total": 1,
+          "evidence_missing": [],
+          "forbidden_documents": [],
+          "missing_body_recognized": true,
+          "context_characters": 2838
+        },
+        {
+          "group": "cases.jsonl",
+          "case_id": "demo-016",
+          "passed": true,
+          "evidence_total": 1,
+          "evidence_missing": [],
+          "forbidden_documents": [],
+          "missing_body_recognized": true,
+          "context_characters": 5008
+        },
+        {
+          "group": "cases.jsonl",
+          "case_id": "demo-017",
+          "passed": true,
+          "evidence_total": 1,
+          "evidence_missing": [],
+          "forbidden_documents": [],
+          "missing_body_recognized": true,
+          "context_characters": 2770
+        },
+        {
+          "group": "cases.jsonl",
+          "case_id": "demo-018",
+          "passed": true,
+          "evidence_total": 1,
+          "evidence_missing": [],
+          "forbidden_documents": [],
+          "missing_body_recognized": true,
+          "context_characters": 30198
+        },
+        {
+          "group": "cases.jsonl",
+          "case_id": "dev-001",
+          "passed": true,
+          "evidence_total": 1,
+          "evidence_missing": [],
+          "forbidden_documents": [],
+          "missing_body_recognized": true,
+          "context_characters": 5008
+        },
+        {
+          "group": "cases.jsonl",
+          "case_id": "dev-002",
+          "passed": true,
+          "evidence_total": 2,
+          "evidence_missing": [],
+          "forbidden_documents": [],
+          "missing_body_recognized": true,
+          "context_characters": 2770
+        },
+        {
+          "group": "cases.jsonl",
+          "case_id": "dev-004",
+          "passed": true,
+          "evidence_total": 2,
+          "evidence_missing": [],
+          "forbidden_documents": [],
+          "missing_body_recognized": true,
+          "context_characters": 5008
+        },
+        {
+          "group": "cases.jsonl",
+          "case_id": "dev-005",
+          "passed": true,
+          "evidence_total": 3,
+          "evidence_missing": [],
+          "forbidden_documents": [],
+          "missing_body_recognized": true,
+          "context_characters": 5008
+        },
+        {
+          "group": "cases.jsonl",
+          "case_id": "dev-006",
+          "passed": true,
+          "evidence_total": 2,
+          "evidence_missing": [],
+          "forbidden_documents": [],
+          "missing_body_recognized": true,
+          "context_characters": 5008
+        },
+        {
+          "group": "cases.jsonl",
+          "case_id": "dev-007",
+          "passed": true,
+          "evidence_total": 2,
+          "evidence_missing": [],
+          "forbidden_documents": [],
+          "missing_body_recognized": true,
+          "context_characters": 5008
+        },
+        {
+          "group": "cases.jsonl",
+          "case_id": "dev-008",
+          "passed": true,
+          "evidence_total": 3,
+          "evidence_missing": [],
+          "forbidden_documents": [],
+          "missing_body_recognized": true,
+          "context_characters": 5008
+        },
+        {
+          "group": "cases.jsonl",
+          "case_id": "dev-009",
+          "passed": true,
+          "evidence_total": 2,
+          "evidence_missing": [],
+          "forbidden_documents": [],
+          "missing_body_recognized": true,
+          "context_characters": 5008
+        },
+        {
+          "group": "cases.jsonl",
+          "case_id": "dev-010",
+          "passed": true,
+          "evidence_total": 2,
+          "evidence_missing": [],
+          "forbidden_documents": [],
+          "missing_body_recognized": true,
+          "context_characters": 7778
+        },
+        {
+          "group": "cases.jsonl",
+          "case_id": "dev-011",
+          "passed": true,
+          "evidence_total": 2,
+          "evidence_missing": [],
+          "forbidden_documents": [],
+          "missing_body_recognized": true,
+          "context_characters": 2838
+        },
+        {
+          "group": "cases.jsonl",
+          "case_id": "dev-012",
+          "passed": true,
+          "evidence_total": 1,
+          "evidence_missing": [],
+          "forbidden_documents": [],
+          "missing_body_recognized": true,
+          "context_characters": 2770
+        },
+        {
+          "group": "cases.jsonl",
+          "case_id": "dev-013",
+          "passed": true,
+          "evidence_total": 4,
+          "evidence_missing": [],
+          "forbidden_documents": [],
+          "missing_body_recognized": true,
+          "context_characters": 27570
+        },
+        {
+          "group": "cases.jsonl",
+          "case_id": "dev-014",
+          "passed": true,
+          "evidence_total": 4,
+          "evidence_missing": [],
+          "forbidden_documents": [],
+          "missing_body_recognized": true,
+          "context_characters": 28493
+        },
+        {
+          "group": "cases.jsonl",
+          "case_id": "dev-015",
+          "passed": true,
+          "evidence_total": 1,
+          "evidence_missing": [],
+          "forbidden_documents": [],
+          "missing_body_recognized": true,
+          "context_characters": 25172
+        },
+        {
+          "group": "cases.jsonl",
+          "case_id": "dev-016",
+          "passed": true,
+          "evidence_total": 1,
+          "evidence_missing": [],
+          "forbidden_documents": [],
+          "missing_body_recognized": true,
+          "context_characters": 31852
+        },
+        {
+          "group": "cases.jsonl",
+          "case_id": "dev-017",
+          "passed": true,
+          "evidence_total": 3,
+          "evidence_missing": [],
+          "forbidden_documents": [],
+          "missing_body_recognized": true,
+          "context_characters": 24574
+        },
+        {
+          "group": "cases.jsonl",
+          "case_id": "dev-018",
+          "passed": true,
+          "evidence_total": 4,
+          "evidence_missing": [],
+          "forbidden_documents": [],
+          "missing_body_recognized": true,
+          "context_characters": 24684
+        },
+        {
+          "group": "cases.jsonl",
+          "case_id": "dev-019",
+          "passed": true,
+          "evidence_total": 4,
+          "evidence_missing": [],
+          "forbidden_documents": [],
+          "missing_body_recognized": true,
+          "context_characters": 31840
+        },
+        {
+          "group": "cases.jsonl",
+          "case_id": "dev-020",
+          "passed": true,
+          "evidence_total": 2,
+          "evidence_missing": [],
+          "forbidden_documents": [],
+          "missing_body_recognized": true,
+          "context_characters": 22498
+        },
+        {
+          "group": "cases.jsonl",
+          "case_id": "dev-021",
+          "passed": true,
+          "evidence_total": 2,
+          "evidence_missing": [],
+          "forbidden_documents": [],
+          "missing_body_recognized": true,
+          "context_characters": 18300
+        },
+        {
+          "group": "cases.jsonl",
+          "case_id": "dev-022",
+          "passed": true,
+          "evidence_total": 1,
+          "evidence_missing": [],
+          "forbidden_documents": [],
+          "missing_body_recognized": true,
+          "context_characters": 5008
+        },
+        {
+          "group": "cases.jsonl",
+          "case_id": "dev-023",
+          "passed": true,
+          "evidence_total": 1,
+          "evidence_missing": [],
+          "forbidden_documents": [],
+          "missing_body_recognized": true,
+          "context_characters": 2770
+        },
+        {
+          "group": "cases.jsonl",
+          "case_id": "dev-024",
+          "passed": true,
+          "evidence_total": 1,
+          "evidence_missing": [],
+          "forbidden_documents": [],
+          "missing_body_recognized": true,
+          "context_characters": 5008
+        },
+        {
+          "group": "cases.jsonl",
+          "case_id": "dev-025",
+          "passed": true,
+          "evidence_total": 10,
+          "evidence_missing": [],
+          "forbidden_documents": [],
+          "missing_body_recognized": true,
+          "context_characters": 31922
+        },
+        {
+          "group": "cases.jsonl",
+          "case_id": "dev-026",
+          "passed": true,
+          "evidence_total": 1,
+          "evidence_missing": [],
+          "forbidden_documents": [],
+          "missing_body_recognized": true,
+          "context_characters": 31421
+        },
+        {
+          "group": "cases.jsonl",
+          "case_id": "dev-027",
+          "passed": true,
+          "evidence_total": 1,
+          "evidence_missing": [],
+          "forbidden_documents": [],
+          "missing_body_recognized": true,
+          "context_characters": 26413
+        },
+        {
+          "group": "cases.jsonl",
+          "case_id": "dev-028",
+          "passed": true,
+          "evidence_total": 2,
+          "evidence_missing": [],
+          "forbidden_documents": [],
+          "missing_body_recognized": true,
+          "context_characters": 31850
+        },
+        {
+          "group": "cases.jsonl",
+          "case_id": "dev-029",
+          "passed": true,
+          "evidence_total": 1,
+          "evidence_missing": [],
+          "forbidden_documents": [],
+          "missing_body_recognized": true,
+          "context_characters": 28625
+        },
+        {
+          "group": "cases.jsonl",
+          "case_id": "dev-030",
+          "passed": true,
+          "evidence_total": 1,
+          "evidence_missing": [],
+          "forbidden_documents": [],
+          "missing_body_recognized": true,
+          "context_characters": 31763
+        },
+        {
+          "group": "cases.jsonl",
+          "case_id": "dev-033",
+          "passed": true,
+          "evidence_total": 2,
+          "evidence_missing": [],
+          "forbidden_documents": [],
+          "missing_body_recognized": true,
+          "context_characters": 31988
+        },
+        {
+          "group": "cases.jsonl",
+          "case_id": "dev-034",
+          "passed": true,
+          "evidence_total": 1,
+          "evidence_missing": [],
+          "forbidden_documents": [],
+          "missing_body_recognized": true,
+          "context_characters": 8355
+        },
+        {
+          "group": "cases.jsonl",
+          "case_id": "dev-035",
+          "passed": true,
+          "evidence_total": 1,
+          "evidence_missing": [],
+          "forbidden_documents": [],
+          "missing_body_recognized": true,
+          "context_characters": 5008
+        },
+        {
+          "group": "cases.jsonl",
+          "case_id": "dev-036",
+          "passed": true,
+          "evidence_total": 3,
+          "evidence_missing": [],
+          "forbidden_documents": [],
+          "missing_body_recognized": true,
+          "context_characters": 5008
+        },
+        {
+          "group": "routing-cases.jsonl",
+          "case_id": "shift-labor",
+          "passed": true,
+          "evidence_total": 1,
+          "evidence_missing": [],
+          "forbidden_documents": [],
+          "missing_body_recognized": true,
+          "context_characters": 31895
+        },
+        {
+          "group": "routing-cases.jsonl",
+          "case_id": "shift-tax",
+          "passed": true,
+          "evidence_total": 1,
+          "evidence_missing": [],
+          "forbidden_documents": [],
+          "missing_body_recognized": true,
+          "context_characters": 31768
+        },
+        {
+          "group": "routing-cases.jsonl",
+          "case_id": "followup-payment",
+          "passed": true,
+          "evidence_total": 1,
+          "evidence_missing": [],
+          "forbidden_documents": [],
+          "missing_body_recognized": true,
+          "context_characters": 5008
+        },
+        {
+          "group": "routing-cases.jsonl",
+          "case_id": "followup-specification",
+          "passed": true,
+          "evidence_total": 1,
+          "evidence_missing": [],
+          "forbidden_documents": [],
+          "missing_body_recognized": true,
+          "context_characters": 5008
+        },
+        {
+          "group": "routing-cases.jsonl",
+          "case_id": "direct-contract",
+          "passed": true,
+          "evidence_total": 1,
+          "evidence_missing": [],
+          "forbidden_documents": [],
+          "missing_body_recognized": true,
+          "context_characters": 2770
+        },
+        {
+          "group": "routing-cases.jsonl",
+          "case_id": "mixed-labor",
+          "passed": true,
+          "evidence_total": 2,
+          "evidence_missing": [],
+          "forbidden_documents": [],
+          "missing_body_recognized": true,
+          "context_characters": 5590
+        },
+        {
+          "group": "routing-cases.jsonl",
+          "case_id": "mixed-tax",
+          "passed": true,
+          "evidence_total": 2,
+          "evidence_missing": [],
+          "forbidden_documents": [],
+          "missing_body_recognized": true,
+          "context_characters": 8409
+        },
+        {
+          "group": "routing-cases.jsonl",
+          "case_id": "historical-regulation",
+          "passed": true,
+          "evidence_total": 1,
+          "evidence_missing": [],
+          "forbidden_documents": [],
+          "missing_body_recognized": true,
+          "context_characters": 27570
+        },
+        {
+          "group": "routing-cases.jsonl",
+          "case_id": "foreign-regulation",
+          "passed": true,
+          "evidence_total": 1,
+          "evidence_missing": [],
+          "forbidden_documents": [],
+          "missing_body_recognized": true,
+          "context_characters": 10570
+        },
+        {
+          "group": "routing-cases.jsonl",
+          "case_id": "comparison-full",
+          "passed": true,
+          "evidence_total": 2,
+          "evidence_missing": [],
+          "forbidden_documents": [],
+          "missing_body_recognized": true,
+          "context_characters": 7778
+        },
+        {
+          "group": "routing-cases.jsonl",
+          "case_id": "comparison-abbreviated",
+          "passed": true,
+          "evidence_total": 2,
+          "evidence_missing": [],
+          "forbidden_documents": [],
+          "missing_body_recognized": true,
+          "context_characters": 7778
+        },
+        {
+          "group": "routing-cases.jsonl",
+          "case_id": "explicit-scope",
+          "passed": true,
+          "evidence_total": 1,
+          "evidence_missing": [],
+          "forbidden_documents": [],
+          "missing_body_recognized": true,
+          "context_characters": 2838
+        },
+        {
+          "group": "routing-cases.jsonl",
+          "case_id": "ambiguous",
+          "passed": true,
+          "evidence_total": 0,
+          "evidence_missing": [],
+          "forbidden_documents": [],
+          "missing_body_recognized": true,
+          "context_characters": 0
+        },
+        {
+          "group": "routing-cases.jsonl",
+          "case_id": "conflict",
+          "passed": true,
+          "evidence_total": 0,
+          "evidence_missing": [],
+          "forbidden_documents": [],
+          "missing_body_recognized": true,
+          "context_characters": 0
+        },
+        {
+          "group": "long-context-cases.jsonl",
+          "case_id": "vat-transport",
+          "passed": true,
+          "evidence_total": 4,
+          "evidence_missing": [],
+          "forbidden_documents": [],
+          "missing_body_recognized": true,
+          "context_characters": 31913
+        },
+        {
+          "group": "long-context-cases.jsonl",
+          "case_id": "vat-export",
+          "passed": true,
+          "evidence_total": 3,
+          "evidence_missing": [],
+          "forbidden_documents": [],
+          "missing_body_recognized": true,
+          "context_characters": 28435
+        },
+        {
+          "group": "long-context-cases.jsonl",
+          "case_id": "vat-space",
+          "passed": true,
+          "evidence_total": 3,
+          "evidence_missing": [],
+          "forbidden_documents": [],
+          "missing_body_recognized": true,
+          "context_characters": 31776
+        },
+        {
+          "group": "long-context-cases.jsonl",
+          "case_id": "vat-food",
+          "passed": true,
+          "evidence_total": 3,
+          "evidence_missing": [],
+          "forbidden_documents": [],
+          "missing_body_recognized": true,
+          "context_characters": 31880
+        },
+        {
+          "group": "long-context-cases.jsonl",
+          "case_id": "vat-usn",
+          "passed": false,
+          "evidence_total": 3,
+          "evidence_missing": [
+            0,
+            1
+          ],
+          "forbidden_documents": [],
+          "missing_body_recognized": true,
+          "context_characters": 31919
+        },
+        {
+          "group": "long-context-cases.jsonl",
+          "case_id": "profit-it",
+          "passed": true,
+          "evidence_total": 3,
+          "evidence_missing": [],
+          "forbidden_documents": [],
+          "missing_body_recognized": true,
+          "context_characters": 31953
+        },
+        {
+          "group": "long-context-cases.jsonl",
+          "case_id": "profit-dividend",
+          "passed": true,
+          "evidence_total": 4,
+          "evidence_missing": [],
+          "forbidden_documents": [],
+          "missing_body_recognized": true,
+          "context_characters": 31815
+        },
+        {
+          "group": "long-context-cases.jsonl",
+          "case_id": "profit-bonds",
+          "passed": true,
+          "evidence_total": 4,
+          "evidence_missing": [],
+          "forbidden_documents": [],
+          "missing_body_recognized": true,
+          "context_characters": 31990
+        },
+        {
+          "group": "long-context-cases.jsonl",
+          "case_id": "profit-shares",
+          "passed": true,
+          "evidence_total": 3,
+          "evidence_missing": [],
+          "forbidden_documents": [],
+          "missing_body_recognized": true,
+          "context_characters": 27339
+        },
+        {
+          "group": "long-context-cases.jsonl",
+          "case_id": "missing-body",
+          "passed": true,
+          "evidence_total": 1,
+          "evidence_missing": [],
+          "forbidden_documents": [],
+          "missing_body_recognized": true,
+          "context_characters": 31891
+        }
+      ],
+      "semantic_quality_evaluated": false,
+      "transport": "httpx.MockTransport",
+      "embedding_requests": 138,
+      "queries_or_batches_sizes": [
+        16,
+        16,
+        16,
+        16,
+        16,
+        16,
+        16,
+        16,
+        16,
+        16,
+        16,
+        16,
+        16,
+        16,
+        16,
+        16,
+        13,
+        16,
+        16,
+        16,
+        16,
+        16,
+        16,
+        16,
+        16,
+        16,
+        16,
+        16,
+        16,
+        16,
+        16,
+        16,
+        16,
+        16,
+        16,
+        16,
+        16,
+        16,
+        16,
+        16,
+        16,
+        16,
+        16,
+        16,
+        16,
+        16,
+        16,
+        16,
+        16,
+        16,
+        16,
+        16,
+        16,
+        16,
+        16,
+        16,
+        16,
+        16,
+        16,
+        16,
+        16,
+        16,
+        16,
+        16,
+        4,
+        1,
+        1,
+        1,
+        1,
+        1,
+        1,
+        1,
+        1,
+        1,
+        1,
+        1,
+        1,
+        1,
+        1,
+        1,
+        1,
+        1,
+        1,
+        1,
+        1,
+        1,
+        1,
+        1,
+        1,
+        1,
+        1,
+        1,
+        1,
+        1,
+        1,
+        1,
+        1,
+        1,
+        1,
+        1,
+        1,
+        1,
+        1,
+        1,
+        1,
+        1,
+        1,
+        1,
+        1,
+        1,
+        1,
+        1,
+        1,
+        1,
+        1,
+        1,
+        1,
+        1,
+        1,
+        1,
+        1,
+        1,
+        1,
+        1,
+        1,
+        1,
+        1,
+        1,
+        1,
+        1,
+        1,
+        1,
+        1,
+        1,
+        1,
+        1,
+        1,
+        1
+      ]
+    }
+  },
+  "live": {
+    "status": "blocked_missing_or_invalid_proxy_configuration",
+    "request_attempted": false
+  },
+  "decision": {
+    "selected_mode": "bm25",
+    "production_changed": false,
+    "reason": "No measured real-embedding improvement; synthetic ranks cannot justify enabling hybrid."
+  },
+  "legal_quality_evaluated": false,
+  "platform_submission_made": false,
+  "comparisons": {
+    "hybrid_no_access": {
+      "regressed_cases": [],
+      "improved_cases": [],
+      "not_evaluated_cases": [],
+      "complete_dataset": true
+    },
+    "hybrid_synthetic": {
+      "regressed_cases": [
+        "long-context-cases.jsonl/vat-usn"
+      ],
+      "improved_cases": [],
+      "not_evaluated_cases": [],
+      "complete_dataset": true
+    }
+  }
+}

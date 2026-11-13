@@ -1,5 +1,12 @@
 # Начальный набор юридических проверок: D1-E2
 
+## Выбор поиска D3-B3
+
+[ablation-search.json](ablation-search.json): одинаковые 75 demo/development/routing/
+long-context кейсов для BM25, fallback и явно синтетического гибрида. Это проверка
+оснований и latency, не LLM-качество. Рабочим остаётся BM25; живые embeddings
+не настроены. [Решение и воспроизведение](../docs/decisions/search.md).
+
 ## Embeddings D3-B2
 
 [embeddings-d3-b2.json](reports/embeddings-d3-b2.json) проверяет порции,
