@@ -55,11 +55,16 @@ class RetrievalContext:
 
 
 class RetrievalEngine:
-    """One reusable BM25 index and the same selected-context answer boundary."""
+    """Reusable indices for one immutable corpus snapshot.
+
+    Load the updated corpus and construct a new engine to reindex source changes.
+    Only deterministic retrieval is memoized; generation always runs afresh.
+    """
 
     def __init__(self, documents: Sequence[Document], passages: Sequence[Passage],
                  client: Completer | None = None, *, top_k: int = 4, embedding_client=None, embedding_deadline=None,
-                 embedding_mode: str = 'vector'):
+                 embedding_mode: str = 'vector', cache=None):
+        from legal_cache import EvidenceCache
         from legal_search import EmbeddingSearchIndex, HybridSearchIndex, SearchIndex, tokenize
         from legal_timeline import build_timeline
         from legal_retrieval import LongArticleIndex
@@ -84,6 +89,7 @@ class RetrievalEngine:
         self._entities = DocumentIdentityIndex(documents)
         self._documents = {d.document_id: d for d in documents}
         self._client = client
+        self._context_cache = cache if cache is not None else EvidenceCache()
         self._top_k = top_k
         self._passage_count = max(1, len(passages))
         self._passages = tuple(passages)
@@ -99,6 +105,24 @@ class RetrievalEngine:
                       deadline=deadline, context_notes=context.context_notes)
 
     def retrieve(self, query: Query, *, deadline: float | None = None) -> RetrievalContext:
+        """Memoize only deterministic BM25 context, never a model result/fallback."""
+        from legal_cache import model_scope, request_key
+
+        if self._embedding_search:
+            return self._retrieve(query, deadline=deadline)
+        key = request_key(self._index.cache_namespace, query, models=model_scope(self._client),
+                          options={'top_k': self._top_k, 'retrieval': 'related-structural-v1'})
+        return self._context_cache.get_or_build(key, lambda: self._retrieve(query, deadline=deadline),
+                                               admit=lambda result: result.early_answer is None)
+
+    def clear_cache(self):
+        """Discard query memos; the immutable index remains usable without them."""
+        self._context_cache.clear()
+
+    def cache_info(self) -> dict:
+        return self._context_cache.info()
+
+    def _retrieve(self, query: Query, *, deadline: float | None = None) -> RetrievalContext:
         """The production retrieval path, without answer generation or evaluation labels."""
         if any(did not in self._documents for did in query.document_ids):
             raise ValueError('Неизвестный document_id')
