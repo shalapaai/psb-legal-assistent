@@ -10,7 +10,9 @@ import json
 from legal_contracts import Answer, AnswerStatus, Document, Passage, Query
 from legal_generation import Completer, LEGAL_BOUNDARY_POLICY, build_messages
 from legal_policy import TEMPORAL_POLICY, STRUCTURAL_POLICY, ROLE_POLICY
-from legal_validate import MAX_DRAFT_CHARS, ValidationError, _unique_object, _reject_constant, validate_answer
+from legal_validate import (
+    MAX_DRAFT_CHARS, ValidationError, _unique_object, _reject_constant, legal_boundary_issues, validate_answer,
+)
 
 CODES = frozenset({'unsupported_claim', 'wrong_number', 'lost_condition', 'false_refusal', 'incomplete_answer'})
 REFUSALS = frozenset({AnswerStatus.CLARIFICATION, AnswerStatus.INSUFFICIENT_EVIDENCE,
@@ -132,4 +134,17 @@ def review_answer(query: Query, answer: Answer, documents: Mapping[str, Document
         ], deadline=deadline)
     except Exception:
         return CriticReport(False, failure='provider_unavailable')
-    return parse_review(getattr(completion, 'text', None), answer, frozenset(selected))
+    report = parse_review(getattr(completion, 'text', None), answer, frozenset(selected))
+    if not report.semantic_checked:
+        return report
+    # A model approval cannot override a server-detected contradiction, including
+    # a numeric term that exists only inside a source's instruction to the model.
+    boundaries = legal_boundary_issues(answer, query, documents, selected)
+    issues = list(report.issues)
+    flags = list(report.supported)
+    for index, codes in enumerate(boundaries):
+        if codes and flags[index]:
+            flags[index] = False
+            issues.append(CriticIssue(index + 1, 'wrong_number' if 'duration_or_unit' in codes
+                                     else 'unsupported_claim', answer.claims[index].passage_ids))
+    return CriticReport(True, tuple(flags), tuple(issues))
