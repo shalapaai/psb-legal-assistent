@@ -2,7 +2,7 @@
 
 from collections.abc import Mapping, Sequence
 from typing import Protocol
-from dataclasses import replace
+from dataclasses import dataclass, replace
 import re
 
 from legal_contracts import Answer, AnswerStatus, Document, DocumentKind, Passage, Query
@@ -46,11 +46,19 @@ def answer(
     return generate_answer(query, documents, passages, client, deadline=deadline, context_notes=context_notes)
 
 
+@dataclass(frozen=True, slots=True)
+class RetrievalContext:
+    """Selected evidence before generation, or a deterministic clarification."""
+    passages: tuple[Passage, ...]
+    context_notes: Mapping
+    early_answer: Answer | None = None
+
+
 class RetrievalEngine:
     """One reusable BM25 index and the same selected-context answer boundary."""
 
     def __init__(self, documents: Sequence[Document], passages: Sequence[Passage],
-                 client: Completer, *, top_k: int = 4):
+                 client: Completer | None = None, *, top_k: int = 4):
         from legal_search import SearchIndex, tokenize
         from legal_timeline import build_timeline
         from legal_retrieval import LongArticleIndex
@@ -78,6 +86,14 @@ class RetrievalEngine:
         self._discovery = SearchIndex(documents, short)
 
     def answer(self, query: Query, *, deadline: float | None = None) -> Answer:
+        context = self.retrieve(query)
+        if context.early_answer is not None:
+            return context.early_answer
+        return answer(query, client=self._client, documents=self._documents, passages=context.passages,
+                      deadline=deadline, context_notes=context.context_notes)
+
+    def retrieve(self, query: Query) -> RetrievalContext:
+        """The production retrieval path, without prompts, a model or evaluation labels."""
         if any(did not in self._documents for did in query.document_ids):
             raise ValueError('Неизвестный document_id')
         identity = self._entities.resolve_query(query)
@@ -90,7 +106,7 @@ class RetrievalEngine:
             result = Answer(query.request_id, AnswerStatus.CLARIFICATION, question,
                             missing_information=('Однозначный номер договора и контрагент.',),
                             clarification_question=question)
-            return replace(result, answer_text=render_answer(result, {}, {}))
+            return RetrievalContext((), {}, replace(result, answer_text=render_answer(result, {}, {})))
         from legal_search import tokenize
 
         needs_law = bool(set(tokenize(query.question)) & self._law_topics) or bool(re.search(
@@ -146,5 +162,4 @@ class RetrievalEngine:
                 used.add(passage.passage_id)
                 size += len(passage.text)
         selected, notes = self._long_articles.expand(tuple(selected), query.question)
-        return answer(query, client=self._client, documents=self._documents, passages=selected,
-                      deadline=deadline, context_notes=notes)
+        return RetrievalContext(tuple(selected), notes)
