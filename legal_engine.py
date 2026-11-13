@@ -58,14 +58,20 @@ class RetrievalEngine:
     """One reusable BM25 index and the same selected-context answer boundary."""
 
     def __init__(self, documents: Sequence[Document], passages: Sequence[Passage],
-                 client: Completer | None = None, *, top_k: int = 4):
-        from legal_search import SearchIndex, tokenize
+                 client: Completer | None = None, *, top_k: int = 4, embedding_client=None, embedding_deadline=None,
+                 embedding_mode: str = 'vector'):
+        from legal_search import EmbeddingSearchIndex, HybridSearchIndex, SearchIndex, tokenize
         from legal_timeline import build_timeline
         from legal_retrieval import LongArticleIndex
 
         if type(top_k) is not int or top_k <= 0:
             raise ValueError('top_k должен быть положительным целым')
-        self._index = SearchIndex(documents, passages)
+        if embedding_mode not in ('vector', 'hybrid'):
+            raise ValueError('Неизвестный экспериментальный режим поиска')
+        self._embedding_search = embedding_client is not None
+        optional_index = HybridSearchIndex if embedding_mode == 'hybrid' else EmbeddingSearchIndex
+        self._index = (SearchIndex(documents, passages) if embedding_client is None else
+                       optional_index(documents, passages, embedding_client, deadline=embedding_deadline))
         self._long_articles = LongArticleIndex(documents, passages)
         laws = [d for d in documents if d.kind is DocumentKind.LAW]
         self._law_index = SearchIndex(laws, [p for p in passages
@@ -86,14 +92,14 @@ class RetrievalEngine:
         self._discovery = SearchIndex(documents, short)
 
     def answer(self, query: Query, *, deadline: float | None = None) -> Answer:
-        context = self.retrieve(query)
+        context = self.retrieve(query, deadline=deadline)
         if context.early_answer is not None:
             return context.early_answer
         return answer(query, client=self._client, documents=self._documents, passages=context.passages,
                       deadline=deadline, context_notes=context.context_notes)
 
-    def retrieve(self, query: Query) -> RetrievalContext:
-        """The production retrieval path, without prompts, a model or evaluation labels."""
+    def retrieve(self, query: Query, *, deadline: float | None = None) -> RetrievalContext:
+        """The production retrieval path, without answer generation or evaluation labels."""
         if any(did not in self._documents for did in query.document_ids):
             raise ValueError('Неизвестный document_id')
         identity = self._entities.resolve_query(query)
@@ -118,7 +124,8 @@ class RetrievalEngine:
         effective = replace(query, document_ids=scoped_ids) if identity.status == 'exact' else query
         search_text = retrieval_text(query)
         limit = self._passage_count if effective.document_ids else self._top_k
-        hits = self._index.search(search_text, top_k=limit)
+        hits = (self._index.search(search_text, top_k=limit, deadline=deadline) if self._embedding_search
+                else self._index.search(search_text, top_k=limit))
         if effective.document_ids:
             hits = tuple(hit for hit in hits if hit.document_id in effective.document_ids)[:self._top_k]
         from legal_search import document_numbers

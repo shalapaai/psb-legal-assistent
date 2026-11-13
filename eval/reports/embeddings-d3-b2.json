@@ -1,0 +1,28 @@
+{
+  "task": "D3-B2",
+  "corpus_sha256": "8c1ae12e16ac47d0005641a3a36e6ddb5c29f0f16528360cd27289a3aeacca34",
+  "documents": 21,
+  "passages": 1025,
+  "production_mode": "bm25",
+  "decision": "keep_baseline_until_D3_B3_measures_live_gain",
+  "contract": {
+    "status": "passed",
+    "mode": "synthetic_mock_transport",
+    "manifest_sha256": "004be68edb2fc8facbdd4ae72e925df38eecf0485e4407518f15c8c997461bad",
+    "dimensions": 8,
+    "build_requests": 65,
+    "query_requests": 2,
+    "max_batch_size": 16,
+    "max_batch_characters": 15862,
+    "corpus_reembedded_per_query": false,
+    "all_original_passage_ids_preserved": true,
+    "semantic_quality_evaluated": false
+  },
+  "live": {
+    "status": "blocked_missing_or_invalid_proxy_configuration",
+    "request_attempted": false,
+    "embedding_model_id_configured": false
+  },
+  "legal_quality_evaluated": false,
+  "platform_submission_made": false
+}

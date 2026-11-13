@@ -1,4 +1,4 @@
-"""Reusable offline BM25 index over the shared Document/Passage contracts."""
+"""Reusable BM25 baseline and explicitly enabled vector-candidate experiment."""
 
 import argparse
 from collections import Counter, defaultdict
@@ -102,6 +102,67 @@ class SearchIndex:
         candidates = set(scores) | exact
         ordered = sorted(candidates, key=lambda pid: (pid not in exact, -scores[pid], pid))
         return tuple(SearchHit(pid, self._passages[pid].document_id, scores[pid], pid in exact)
+                     for pid in ordered[:top_k])
+
+
+class EmbeddingSearchIndex:
+    """Explicit vector-candidate experiment with exact BM25 fallback; no fusion."""
+
+    def __init__(self, documents, passages, client, **limits):
+        from legal_embeddings import EmbeddingIndex
+
+        documents, passages = tuple(documents), tuple(passages)
+        self.baseline = SearchIndex(documents, passages)
+        self.embeddings = EmbeddingIndex(documents, passages, client, **limits)
+
+    def passage(self, passage_id):
+        return self.baseline.passage(passage_id)
+
+    def document(self, document_id):
+        return self.baseline.document(document_id)
+
+    def search(self, query, *, top_k=4, deadline=None):
+        # Validate input in the same way even if the optional API is unavailable.
+        baseline = self.baseline.search(query, top_k=top_k)
+        hits = self.embeddings.search(query, top_k=top_k, deadline=deadline)
+        if hits is None:
+            return baseline
+        numbers = document_numbers(query)
+        return tuple(SearchHit(pid, self.passage(pid).document_id, score,
+                     bool(numbers & document_numbers(self.document(self.passage(pid).document_id).title
+                                                     + ' ' + self.document(self.passage(pid).document_id).source_name)))
+                     for pid, score in hits)
+
+
+class HybridSearchIndex(EmbeddingSearchIndex):
+    """Fixed reciprocal-rank fusion, with exact document identity ahead of scores.
+
+    BM25 scores and cosine values have different scales: fuse rank positions,
+    not raw numbers. Parameters are fixed before the development-set comparison.
+    An unavailable vector branch returns original BM25 hits and scores exactly.
+    """
+
+    def search(self, query, *, top_k=4, deadline=None):
+        if not isinstance(query, str):
+            raise TypeError('Вопрос должен быть строкой')
+        if type(top_k) is not int or top_k <= 0:
+            raise ValueError('top_k должен быть положительным целым')
+        pool = max(20, top_k * 4)
+        lexical = self.baseline.search(query, top_k=pool)
+        vectors = self.embeddings.search(query, top_k=pool, deadline=deadline)
+        if vectors is None:
+            return lexical[:top_k]
+        scores = {}
+        for ranked in (tuple(h.passage_id for h in lexical), tuple(pid for pid, _ in vectors)):
+            for rank, pid in enumerate(ranked, 1):
+                scores[pid] = scores.get(pid, 0.0) + 1.0 / (60 + rank)
+        numbers = document_numbers(query)
+        exact = {}
+        for pid in scores:
+            document = self.document(self.passage(pid).document_id)
+            exact[pid] = bool(numbers & document_numbers(document.title + ' ' + document.source_name))
+        ordered = sorted(scores, key=lambda pid: (not exact[pid], -scores[pid], pid))
+        return tuple(SearchHit(pid, self.passage(pid).document_id, scores[pid], exact[pid])
                      for pid in ordered[:top_k])
 
 

@@ -117,13 +117,14 @@ class BatchDeadlineTests(unittest.TestCase):
             self.assertTrue(entered.wait(timeout=8), 'Slow request never reached HTTP proxy')
             # While the second request is still hung, the actual on-disk checkpoint
             # already contains the first answer and every remaining ID.
+            # HTTP runs in the worker, CSV writes in the supervisor: entering the
+            # next request is not an acknowledgement that queued rows were saved.
+            until = min(start + 6, time.monotonic() + 2)
             checkpoint = self.rows()
-            # HTTP entry in the child can precede the parent consuming its row
-            # notification. Wait for that checkpoint while the second call is hung.
-            checkpoint_deadline = time.monotonic() + 1
-            while '5 дней' not in checkpoint[0]['answer'] and time.monotonic() < checkpoint_deadline:
+            while '5 дней' not in checkpoint[0]['answer'] and time.monotonic() < until:
                 time.sleep(0.01)
                 checkpoint = self.rows()
+            self.assertIsNone(process.poll(), 'Checkpoint was not observed while batch was running')
             self.assertIn('5 дней', checkpoint[0]['answer'])
             self.assertEqual([r['id'] for r in checkpoint], ['ready', 'slow', 'not-started'])
             self.assertTrue(all('ещё не завершена' in r['answer'] for r in checkpoint[1:]))

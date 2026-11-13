@@ -27,7 +27,10 @@ class RecordingClient:
         self.calls = []
 
     def complete(self, messages, **kwargs):
-        self.calls.append(json.loads(messages[1]['content']))
+        payload = json.loads(messages[1]['content'])
+        if 'claims' in payload:
+            return SimpleNamespace(text=json.dumps({'supported': [True] * len(payload['claims'])}))
+        self.calls.append(payload)
         return SimpleNamespace(text=json.dumps({
             'status': 'insufficient_evidence', 'claims': [],
             'missing_information': ['Synthetic capture only.'],

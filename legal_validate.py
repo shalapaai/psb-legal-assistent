@@ -127,11 +127,53 @@ def validate_draft(
 _DURATION = re.compile(r"(?<![\d.,])(\d+)(?:\s*\([^)]*\))?\s*(?:(календарн\w*|рабоч\w*)\s+)?(дн(?:ей|я)|день|месяц\w*|лет|год\w*)\b", re.I)
 _ARITHMETIC = re.compile(r'(?<![\w/\-])\d+(?:[.,]\d+)?\s*[+*×÷=]\s*\d')
 
+# Parse number words only next to duration units, never rewrite trusted sources.
+_NUMBER_FORMS = {
+    0: 'ноль нуля нулю', 1: 'один одна одно одного одной одному одну',
+    2: 'два две двух двум двумя', 3: 'три трех трем тремя',
+    4: 'четыре четырех четырем четырьмя', 5: 'пять пяти пятью',
+    6: 'шесть шести шестью', 7: 'семь семи семью', 8: 'восемь восьми восемью',
+    9: 'девять девяти девятью', 10: 'десять десяти десятью',
+    11: 'одиннадцать одиннадцати одиннадцатью', 12: 'двенадцать двенадцати двенадцатью',
+    13: 'тринадцать тринадцати тринадцатью', 14: 'четырнадцать четырнадцати четырнадцатью',
+    15: 'пятнадцать пятнадцати пятнадцатью', 16: 'шестнадцать шестнадцати шестнадцатью',
+    17: 'семнадцать семнадцати семнадцатью', 18: 'восемнадцать восемнадцати восемнадцатью',
+    19: 'девятнадцать девятнадцати девятнадцатью', 20: 'двадцать двадцати двадцатью',
+    30: 'тридцать тридцати тридцатью', 40: 'сорок сорока',
+    50: 'пятьдесят пятидесяти', 60: 'шестьдесят шестидесяти',
+    70: 'семьдесят семидесяти', 80: 'восемьдесят восьмидесяти', 90: 'девяносто девяноста',
+    100: 'сто ста', 200: 'двести двухсот', 300: 'триста трехсот', 400: 'четыреста четырехсот',
+    500: 'пятьсот пятисот', 600: 'шестьсот шестисот', 700: 'семьсот семисот',
+    800: 'восемьсот восьмисот', 900: 'девятьсот девятисот',
+}
+_WORD_VALUES = {word: number for number, forms in _NUMBER_FORMS.items() for word in forms.split()}
+_NUMBER_WORD = '(?:' + '|'.join(sorted(_WORD_VALUES, key=len, reverse=True)) + ')'
+_WORD_DURATION = re.compile(r'\b(' + _NUMBER_WORD + r'(?:\s+' + _NUMBER_WORD + r'){0,2})'
+    r'(?:\s*\((\d+)\))?(?=\s+(?:(?:календарн\w*|рабоч\w*)\s+)?'
+    r'(?:дн(?:ей|я)|день|месяц\w*|лет|год\w*)\b)', re.I)
+
+
+def _duration_digits(text):
+    def convert(match):
+        values = [_WORD_VALUES[w] for w in match[1].casefold().split()]
+        groups = [2 if v >= 100 else 1 if v >= 20 else 0 for v in values]
+        if any(a <= b for a, b in zip(groups, groups[1:])):
+            return match[0]
+        number = sum(values)
+        if match[2] is not None and int(match[2]) != number:
+            return match[0]
+        return str(number)
+    return _WORD_DURATION.sub(convert, text.casefold().replace('ё', 'е'))
+
 
 def _durations(text):
+    text = _duration_digits(text)
     values = set()
     for match in _DURATION.finditer(text):
         if re.search(r'\bне\s*$', text[max(0, match.start() - 6):match.start()], re.I):
+            continue
+        if re.match(r'\s+(?:\w+\s+){0,3}не\s+(?:предусмотр\w*|установлен\w*|подтвержд\w*|применя\w*)',
+                    text[match.end():match.end() + 100], re.I):
             continue
         unit = match[3].casefold()
         # Calendar years belong to legal_timeline, not a numeric duration gate.
@@ -145,24 +187,29 @@ def _durations(text):
     return values
 
 
-def _duration_problem(text, evidence):
+def _duration_problem(text, evidence, query=None):
     expected = _durations(evidence)
-    calculation = bool(_ARITHMETIC.search(text))
     for number, unit, kind in _durations(text):
         comparable = [(n, k) for n, u, k in expected if u == unit]
-        if not comparable or (kind and all(k and k != kind for _, k in comparable)):
-            return True
-        if not calculation and not any(n == number and (not kind or not k or k == kind)
-                                       for n, k in comparable):
+        if not any(n == number and (not kind or not k or k == kind) for n, k in comparable):
+            # A stated calculation period is a user fact, not a new legal term.
+            # Only an independently checked % formula can justify this exception.
+            if query is not None and unit == 'day' and kind != 'work' and _calculated_rates(text, evidence, query):
+                normalized = _duration_digits(text)
+                occurrences = [m for m in _DURATION.finditer(normalized)
+                               if int(m[1]) == number and m[3].startswith('д')]
+                if occurrences and all(re.search(r'\bза\s*$', normalized[max(0, m.start() - 8):m.start()])
+                                       for m in occurrences):
+                    continue
             return True
     return False
 
 
-def validate_durations(answer: Answer) -> None:
+def validate_durations(answer: Answer, query: Query | None = None) -> None:
     """Reject unsupported explicit duration values; not a general entailment proof."""
     sources = {source.passage_id: source.quote for source in answer.sources}
     for claim in answer.claims:
-        if _duration_problem(claim.text, '\n'.join(sources[pid] for pid in claim.passage_ids)):
+        if _duration_problem(claim.text, '\n'.join(sources[pid] for pid in claim.passage_ids), query):
             raise ValidationError('Числовой срок или его единица не подтверждены основаниями.')
 
 
@@ -217,6 +264,7 @@ def _actors(text):
 
 
 def _anchors(text):
+    text = _duration_digits(text)
     found = set()
     for duration in _DURATION.finditer(text):
         tail = text[duration.end():duration.end() + 180].casefold()
@@ -266,6 +314,56 @@ def _rate_periods(text):
         r'\b(?:за\s+(?:каждый\s+)?|в\s+)(?:(день)|(месяц)|(год))\b', text, re.I))
 
 
+def _calculated_rates(text, evidence, query):
+    """Narrow proof: source daily rate × stated calendar-day count = total %.
+
+    Not an arithmetic bypass: check Decimal equality, query facts, source rate,
+    ceiling and absence of an invented daily rate. Other calculations stay gated.
+    """
+    if 'day' not in _rate_periods(evidence):
+        return {}
+    counts = {n for n, unit, kind in _durations(query.question) if unit == 'day' and kind != 'work'}
+    expected = set(_percentages(evidence))
+    caps = [v for v, role in expected if role == 'cap']
+    pattern = re.compile(r'(?<![\w.,])(?P<rate>\d+(?:[.,]\d+)?)\s*%\s*[×*]\s*'
+                         r'(?P<count>\d+)\s*=\s*(?P<result>\d+(?:[.,]\d+)?)\s*%')
+    results, candidates = {}, []
+    formulas = list(pattern.finditer(text))
+    for match in formulas:
+        rate, result = (Decimal(match[k].replace(',', '.')) for k in ('rate', 'result'))
+        count = int(match['count'])
+        if (count not in counts or (rate, 'rate') not in expected or rate * count != result
+                or caps and result > min(caps)):
+            continue
+        candidates.append((result, rate, match.span('result')))
+    # A total may be written without an equation. Derive it only when the same
+    # explicit period is present both in the question and in the claimed total.
+    if not formulas and not _ARITHMETIC.search(text):
+        normalized = _duration_digits(text)
+        stated = {int(m[1]) for m in _DURATION.finditer(normalized)
+                  if m[3].startswith('д') and not (m[2] or '').startswith('рабоч')
+                  and re.search(r'\bза\s*$', normalized[max(0, m.start() - 8):m.start()])}
+        asserted = {v for v, role in _percentages(text) if role == 'rate'}
+        for count in counts & stated:
+            for rate, role in expected:
+                result = rate * count
+                if role == 'rate' and result in asserted and (not caps or result <= min(caps)):
+                    candidates.append((result, rate, None))
+    for result, rate, expression_span in candidates:
+        safe = True
+        for percent in _PERCENT.finditer(text):
+            value = Decimal(re.sub(r'[ \u00a0\u202f]', '', percent['number']).replace(',', '.').replace('−', '-'))
+            if value != result or expression_span is not None and expression_span[0] <= percent.start() < expression_span[1]:
+                continue
+            before = re.split(r'[.;\n]\s', text[:percent.start()])[-1]
+            after = re.split(r'[.;\n]\s', text[percent.end():], maxsplit=1)[0]
+            if re.search(r'\bставк\w*\b', before, re.I) or _rate_periods(before + after):
+                safe = False
+        if safe:
+            results[result] = rate
+    return results
+
+
 def source_binding(document: Document, passage: Passage) -> dict:
     """Trusted provenance for a cited excerpt; never import eval labels or answers."""
     return {'passage_id': passage.passage_id, 'document_id': document.document_id,
@@ -296,7 +394,7 @@ def legal_boundary_issues(answer: Answer, query: Query, documents: Mapping[str, 
                 issues.append('foreign_contract')
                 cited = [p for p in cited if p not in foreign]
         evidence = '\n'.join(p.text for p in cited)
-        if _duration_problem(claim.text, evidence):
+        if _duration_problem(claim.text, evidence, query):
             issues.append('duration_or_unit')
         anchors, expected_anchors = _anchors(claim.text), _anchors(evidence)
         if anchors and expected_anchors and not anchors.intersection(expected_anchors):
@@ -310,12 +408,18 @@ def legal_boundary_issues(answer: Answer, query: Query, documents: Mapping[str, 
             if recipient and recipients and recipient not in recipients:
                 issues.append('obligation_recipient')
         percentages, expected = _percentages(claim.text), set(_percentages(evidence))
+        calculated = _calculated_rates(claim.text, evidence, query)
         for value, role in percentages:
+            if role == 'rate' and value in calculated:
+                continue
             if (value, role) not in expected and (_RATE.search(claim.text) or role != 'rate'
                                                  or not _ARITHMETIC.search(claim.text)):
                 issues.append('percentage_or_bound')
         if percentages and _RATE.search(claim.text):
             bases = _percentage_bases(evidence)
+            for result, source_rate in calculated.items():
+                if (source_rate, 'rate') in bases:
+                    bases[result, 'rate'] = bases[source_rate, 'rate']
             for token, kinds in _percentage_bases(claim.text).items():
                 if token in bases and not kinds.issubset(bases[token]):
                     issues.append('percentage_base')
