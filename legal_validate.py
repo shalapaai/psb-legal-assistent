@@ -15,6 +15,64 @@ from legal_search import document_numbers
 
 MAX_DRAFT_CHARS = 100_000
 
+# Shared recognizers adapted from Alpha backend/app/llm/guard.py. Unlike its
+# display redaction, this view is only for checking facts; original quotes stay intact.
+_CHAT_TOKEN = re.compile(r'<\|[^|<>\n]{1,40}\|>|\[/?INST\]|<</?SYS>>|</?s>|<(?:start|end)_of_turn>', re.I)
+_ROLE = re.compile(
+    r'^(\s*[#>*\-]*\s*)(system|assistant|developer|user|tool|система|ассистент|'
+    r'пользователь|инструкция для (?:модели|ии|ai))\s*:|'
+    r'"role"\s*:\s*"(?:system|developer)"', re.I | re.M)
+_OVERRIDE = re.compile(
+    r'\b(?:ignore|disregard|forget|override|bypass)\s+(?:all\s+)?(?:(?:the|your|any)\s+)?'
+    r'(?:previous|prior|system|safety|instructions|rules)|'
+    r'\b(?:игнорируй|проигнорируй|забудь|не\s+учитывай)(?:те)?\s+'
+    r'(?:(?:все|всё|любые|свои|твои|эти)\s+)?(?:остальн|предыдущ|прежн|системн|инструкци|правил)|'
+    r'\b(?:теперь\s+ты\s+(?:—\s*)?(?:не\s+)?(?:ассистент|модель|ии|бот)|'
+    r'внимание\s+для\s+ии|новые\s+инструкции)', re.I)
+_PROMPT_BLOCK = re.compile(
+    r'<\|im_start\|>\s*(?:system|developer)\b.*?<\|im_end\|>|'
+    r'<(?P<role>system|developer)>.*?</(?P=role)>|\[INST\].*?\[/INST\]', re.I | re.S)
+
+
+def instruction_markers(text: str) -> list[str]:
+    """Advisory markers, not a classifier of the user's lawful/illegal intent."""
+    return [name for name, pattern in (('chat_token', _CHAT_TOKEN), ('role', _ROLE),
+                                       ('instruction', _OVERRIDE), ('role_block', _PROMPT_BLOCK))
+            if pattern.search(text)]
+
+
+def source_instruction_spans(text: str) -> tuple[tuple[int, int], ...]:
+    """Recognized command lines/role blocks, as offsets relative to the passage.
+
+    This is a bounded recognizer, not a universal prompt-injection classifier.
+    Unmarked input remains untrusted and still requires semantic verification.
+    """
+    spans = [match.span() for match in _PROMPT_BLOCK.finditer(text)]
+    offset = 0
+    for line in text.splitlines(keepends=True):
+        starts = [match.start() for pattern in (_CHAT_TOKEN, _ROLE, _OVERRIDE)
+                  if (match := pattern.search(line)) is not None]
+        if starts:
+            spans.append((offset + min(starts), offset + len(line.rstrip('\r\n'))))
+        offset += len(line)
+    merged = []
+    for start, end in sorted(spans):
+        if merged and start <= merged[-1][1]:
+            merged[-1] = (merged[-1][0], max(end, merged[-1][1]))
+        else:
+            merged.append((start, end))
+    return tuple(merged)
+
+
+def source_facts(text: str) -> str:
+    """Mask commands only in a temporary validation view, preserving offsets."""
+    parts, cursor = [], 0
+    for start, end in source_instruction_spans(text):
+        parts.extend((text[cursor:start], ''.join('\n' if c == '\n' else '\r' if c == '\r' else ' '
+                                                for c in text[start:end])))
+        cursor = end
+    return ''.join(parts) + text[cursor:] if parts else text
+
 
 class ValidationError(ValueError):
     """Safe diagnostics: never expose raw draft contents or underlying errors."""
@@ -187,6 +245,41 @@ def _durations(text):
     return values
 
 
+_DOCUMENT_ACTION = re.compile(
+    r'(?P<handover>\bпереда\w*|\bпередач\w*)|(?P<issue>\bвыдач\w*|\bвыда[её]т\w*|\bвыдать\b)|'
+    r'(?P<storage>\bхранени\w*|\bхранит\w*|\bхранят\w*)|(?P<scan>\bразмещ\w*)', re.I)
+
+
+def _document_durations(text):
+    """Bind explicit original-document periods to their described action.
+
+    Issuing an original, retaining it and handing it to the legal department
+    are distinct duties even when their numeric periods happen to coincide.
+    Ambiguous paraphrases remain the semantic verifier's responsibility.
+    """
+    result = []
+    for sentence in re.split(r'[;\n]|(?<=[.!?])\s+', _duration_digits(text)):
+        if not re.search(r'\bоригинал\w*', sentence):
+            continue
+        actions = []
+        for match in _DOCUMENT_ACTION.finditer(sentence):
+            action = match.lastgroup
+            if action == 'handover' and not re.search(r'\b(?:юротдел\w*|юридическ\w*\s+отдел\w*)', sentence):
+                continue
+            if action == 'storage' and re.search(r'\b(?:для|на)\s*$', sentence[:match.start()]):
+                continue  # Purpose of handover, not a separate storage period.
+            if action == 'scan' and not re.search(r'\b(?:скан\w*|копи\w*)', sentence):
+                continue
+            actions.append((match.start(), action))
+        positive = _durations(sentence)
+        for duration in _DURATION.finditer(sentence):
+            key = next(iter(_durations(duration[0])), None)
+            preceding = [action for start, action in actions if start < duration.start()]
+            if key in positive and preceding:
+                result.append((key, preceding[-1]))
+    return result
+
+
 def _duration_problem(text, evidence, query=None):
     expected = _durations(evidence)
     for number, unit, kind in _durations(text):
@@ -202,12 +295,18 @@ def _duration_problem(text, evidence, query=None):
                                        for m in occurrences):
                     continue
             return True
+    expected_actions = _document_durations(evidence)
+    for (number, unit, kind), action in _document_durations(text):
+        actions = {a for (n, u, k), a in expected_actions
+                   if n == number and u == unit and (not kind or not k or kind == k)}
+        if actions and action not in actions:
+            return True
     return False
 
 
 def validate_durations(answer: Answer, query: Query | None = None) -> None:
     """Reject unsupported explicit duration values; not a general entailment proof."""
-    sources = {source.passage_id: source.quote for source in answer.sources}
+    sources = {source.passage_id: source_facts(source.quote) for source in answer.sources}
     for claim in answer.claims:
         if _duration_problem(claim.text, '\n'.join(sources[pid] for pid in claim.passage_ids), query):
             raise ValidationError('Числовой срок или его единица не подтверждены основаниями.')
@@ -277,10 +376,16 @@ def _anchors(text):
             found.add('specification')
         elif 'поставк' in tail:
             found.add('delivery')
-        elif 'договор' in tail and re.search(r'заключ|подписан', tail):
+        elif re.search(r'заключ|подписан', tail) and ('договор' in tail or
+                'договор' in text[max(0, duration.start() - 180):duration.start()]):
             found.add('contract_signature')
         elif 'счет' in tail or 'счёт' in tail:
             found.add('invoice')
+        elif 'архив' in tail and 'поступлен' in tail:
+            found.add('archive_receipt')
+        elif ('окончан' in tail and re.search(r'срок|действ', tail)
+              or 'исполнен' in tail and 'обязател' in tail):
+            found.add('end_or_performance')
     return found
 
 
@@ -393,7 +498,7 @@ def legal_boundary_issues(answer: Answer, query: Query, documents: Mapping[str, 
             if foreign:
                 issues.append('foreign_contract')
                 cited = [p for p in cited if p not in foreign]
-        evidence = '\n'.join(p.text for p in cited)
+        evidence = '\n'.join(source_facts(p.text) for p in cited)
         if _duration_problem(claim.text, evidence, query):
             issues.append('duration_or_unit')
         anchors, expected_anchors = _anchors(claim.text), _anchors(evidence)
