@@ -97,6 +97,8 @@ class IdentityTests(unittest.TestCase):
         class Client:
             def complete(self, messages, *, deadline=None):
                 payload = json.loads(messages[1]['content'])
+                if 'claims' in payload:
+                    return SimpleNamespace(text=json.dumps({'supported': [True] * len(payload['claims'])}))
                 calls.append(payload)
                 return SimpleNamespace(text=json.dumps({'status':'insufficient_evidence','claims':[],
                     'missing_information':['Тестовый ответ.'],'clarification_question':None,'reason':None}))

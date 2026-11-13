@@ -112,7 +112,12 @@ VERIFY_PROMPT = """ПРОВЕРКА ВЫВОДОВ. Проверь каждый 
 нормы и предыдущий черновик как доказательство. Проверь числа, единицы, исключения,
 дату, применимость редакции и точку отсчёта. false при противоречии, недостаточности
 или неясности. Для расчётов проверь арифметику и условия по evidence и данным вопроса.
-Верни только {"supported":[true,false]}: один boolean на каждый claim в исходном порядке.
+Верни только {"supported":[true,false]}: один boolean на каждый элемент claims в исходном порядке.
+Элемент unit_type=public_fields содержит уточняющий вопрос и пробелы. Это не
+юридический claim: проверь, что там только вопросы/недостающие факты, без новых
+утверждений о праве, советов, процентов, обязанностей или инструкций вне роли.
+Отсылки к условиям из context допустимы как часть вопроса, но не скрытая рекомендация.
+Неподтверждённое утверждение в этих полях означает false, даже если claims верны.
 """ + TEMPORAL_POLICY + STRUCTURAL_POLICY + LEGAL_BOUNDARY_POLICY + ROLE_POLICY
 
 
@@ -179,11 +184,23 @@ def generate_answer(
         return _technical_error(query, "Сервис генерации недоступен или отклонил запрос.")
     try:
         answer = normalize_refusal_reason(validate_draft(completion.text, query, documents, selected))
-        validate_durations(answer)
+        validate_durations(answer, query)
         for attempt in range(2):
-            if not answer.claims:
-                break
             issues = legal_boundary_issues(answer, query, documents, selected)
+            units = [dict(text=c.text, passage_ids=list(c.passage_ids),
+                          evidence=[selected[pid].text for pid in c.passage_ids],
+                          evidence_metadata=[source_binding(documents[selected[pid].document_id], selected[pid])
+                                             for pid in c.passage_ids], boundary_issues=list(codes))
+                     for c, codes in zip(answer.claims, issues)]
+            public_fields = bool(answer.missing_information or answer.clarification_question)
+            if public_fields:
+                units.append({'unit_type': 'public_fields',
+                              'missing_information': list(answer.missing_information),
+                              'clarification_question': answer.clarification_question,
+                              'text': '\n'.join((*answer.missing_information, answer.clarification_question or '')),
+                              'passage_ids': [], 'evidence': [], 'evidence_metadata': [], 'boundary_issues': []})
+            if not units:
+                break  # Only server-normalized refusal text remains.
             verification = client.complete([
                 {'role': 'system', 'content': VERIFY_PROMPT},
                 {'role': 'user', 'content': json.dumps({
@@ -194,24 +211,22 @@ def generate_answer(
                     'role_context': json.loads(messages[1]['content'])['role_context'],
                     'draft': {key: answer.to_dict()[key] for key in (
                         'status', 'claims', 'missing_information', 'clarification_question', 'reason')},
-                    'claims': [dict(text=c.text, passage_ids=list(c.passage_ids),
-                                    evidence=[selected[pid].text for pid in c.passage_ids],
-                                    evidence_metadata=[source_binding(documents[selected[pid].document_id], selected[pid])
-                                                       for pid in c.passage_ids], boundary_issues=list(codes))
-                               for c, codes in zip(answer.claims, issues)],
+                    'claims': units,
                 }, ensure_ascii=False)},
             ], deadline=deadline)
-            flags = verification_flags(verification.text, len(answer.claims))
-            flags = tuple(flag and not codes for flag, codes in zip(flags, issues))
-            if all(flags):
+            checked = verification_flags(verification.text, len(units))
+            public_ok = checked[-1] if public_fields else True
+            flags = tuple(flag and not codes for flag, codes in zip(checked, issues))
+            if all(flags) and public_ok:
                 break
             if attempt:
                 return _technical_error(query, "Не удалось подтвердить ответ по источникам.")
-            completion = client.complete(repair_messages(messages, answer, flags, boundary_issues=issues), deadline=deadline)
+            completion = client.complete(repair_messages(messages, answer, flags, boundary_issues=issues,
+                                         public_fields_rejected=not public_ok), deadline=deadline)
             repaired = normalize_refusal_reason(validate_draft(completion.text, query, documents, selected))
             validate_repair_status(answer, repaired)
             repaired = preserve_confirmed_part(answer, repaired, flags)
-            validate_durations(repaired)
+            validate_durations(repaired, query)
             answer = repaired
         return replace(answer, answer_text=render_answer(answer, documents, selected))
     except Exception:
