@@ -7,6 +7,8 @@ from dataclasses import dataclass
 
 from legal_contracts import Document, DocumentKind, Passage, require_unique
 
+CHUNKING_VERSION = 'lossless-paragraph-numbered-v1'
+
 _HEADING = re.compile(r"^(?:Статья\s+\d+(?:\.\d+)*\.|Раздел\s+\S+|Глава\s+\S+|\d+\.\s+[^\n]+$)")
 _NUMBER = re.compile(r"^(\d+(?:\.\d+)*[.)])(?:\s|$)")
 

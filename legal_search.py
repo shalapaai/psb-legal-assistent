@@ -9,6 +9,8 @@ import math
 import re
 
 from legal_contracts import Contract, Document, Passage, require_unique
+from legal_cache import snapshot_key
+from legal_chunks import CHUNKING_VERSION
 
 _DASHES = str.maketrans({c: '-' for c in '‐‑‒–—−'})
 _WORD = re.compile(r'[^\W_]+(?:[.,]\d+)*', re.UNICODE)
@@ -78,6 +80,8 @@ class SearchIndex:
             term: math.log1p((self._count - len(postings) + 0.5) / (len(postings) + 0.5))
             for term, postings in self._postings.items()
         }
+        self.cache_namespace = snapshot_key(documents, passages, chunking=CHUNKING_VERSION,
+                                            models={'retrieval': 'bm25-prefix-v1'})
 
     def passage(self, passage_id: str) -> Passage:
         return self._passages[passage_id]

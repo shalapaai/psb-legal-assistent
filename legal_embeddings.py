@@ -6,6 +6,8 @@ import math
 import time
 
 from legal_contracts import require_unique
+from legal_cache import snapshot_key
+from legal_chunks import CHUNKING_VERSION
 
 
 def _unit(vector, dimension=None):
@@ -67,9 +69,13 @@ class EmbeddingIndex:
         self.status = 'not_configured'
         model = getattr(getattr(client, 'settings', None), 'embedding_model', None)
         self._model = model
+        self.cache_namespace = None
         self.model_sha256 = None
         if not isinstance(model, str) or not model.strip() or model == 'EMB_MODEL':
             return
+        self.cache_namespace = snapshot_key(documents, passages, chunking=CHUNKING_VERSION,
+                                            models={'embedding': model, 'endpoint': self._base_url
+                                                    if isinstance(self._base_url, str) else None})
         self.model_sha256 = hashlib.sha256(model.encode()).hexdigest()
         if not passages:
             self.status = 'empty_corpus'
