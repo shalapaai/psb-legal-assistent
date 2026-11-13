@@ -1,14 +1,17 @@
-"""Strict draft validation against a closed, server-owned source registry.
+"""Strict draft validation and conservative claim-boundary checks.
 
-Checks structure and source identity, not legal entailment or applicability.
+Checks source identity and explicit contradictions, not full legal entailment.
 No model calls, file reads or output during imports or validation.
 """
 
 from collections.abc import Mapping
+from decimal import Decimal
 import json
 import re
 
 from legal_contracts import Answer, AnswerStatus, Claim, Document, Evidence, Passage, Query
+from legal_entities import DocumentIdentityIndex
+from legal_search import document_numbers
 
 MAX_DRAFT_CHARS = 100_000
 
@@ -122,29 +125,223 @@ def validate_draft(
 
 
 _DURATION = re.compile(r"(?<![\d.,])(\d+)(?:\s*\([^)]*\))?\s*(?:(календарн\w*|рабоч\w*)\s+)?(дн(?:ей|я)|день|месяц\w*|лет|год\w*)\b", re.I)
+_ARITHMETIC = re.compile(r'(?<![\w/\-])\d+(?:[.,]\d+)?\s*[+*×÷=]\s*\d')
+
+
+def _durations(text):
+    values = set()
+    for match in _DURATION.finditer(text):
+        if re.search(r'\bне\s*$', text[max(0, match.start() - 6):match.start()], re.I):
+            continue
+        unit = match[3].casefold()
+        # Calendar years belong to legal_timeline, not a numeric duration gate.
+        if unit.startswith('год') and 1000 <= int(match[1]) <= 9999:
+            continue
+        scale = 12 if unit.startswith(('лет', 'год')) else 1
+        unit = 'day' if unit.startswith('д') else 'month'
+        kind = (match[2] or '').casefold()
+        kind = 'work' if kind.startswith('рабоч') else 'calendar' if kind else ''
+        values.add((int(match[1]) * scale, unit, kind))
+    return values
+
+
+def _duration_problem(text, evidence):
+    expected = _durations(evidence)
+    calculation = bool(_ARITHMETIC.search(text))
+    for number, unit, kind in _durations(text):
+        comparable = [(n, k) for n, u, k in expected if u == unit]
+        if not comparable or (kind and all(k and k != kind for _, k in comparable)):
+            return True
+        if not calculation and not any(n == number and (not kind or not k or k == kind)
+                                       for n, k in comparable):
+            return True
+    return False
 
 
 def validate_durations(answer: Answer) -> None:
     """Reject unsupported explicit duration values; not a general entailment proof."""
     sources = {source.passage_id: source.quote for source in answer.sources}
-    def values(text):
-        result = set()
-        for match in _DURATION.finditer(text):
-            if re.search(r"\bне\s*$", text[max(0, match.start() - 6):match.start()], re.I):
-                continue
-            unit = match[3].casefold()
-            unit = 'day' if unit.startswith('д') else 'month' if unit.startswith('месяц') else 'year'
-            kind = (match[2] or '').casefold()
-            kind = 'work' if kind.startswith('рабоч') else 'calendar' if kind else ''
-            result.add((int(match[1]), unit, kind))
-        return result
     for claim in answer.claims:
-        expected = values('\n'.join(sources[pid] for pid in claim.passage_ids))
-        for number, unit, kind in values(claim.text):
-            comparable = [(n, u, k) for n, u, k in expected
-                          if u == unit and (not kind or not k or kind == k)]
-            if comparable and not any(n == number for n, _, _ in comparable) and not re.search(r'[+*/=]', claim.text):
-                raise ValidationError('Числовой срок не подтверждён указанными основаниями.')
+        if _duration_problem(claim.text, '\n'.join(sources[pid] for pid in claim.passage_ids)):
+            raise ValidationError('Числовой срок или его единица не подтверждены основаниями.')
+
+
+# Decimal normalization adapted from Alpha's agent/fallback.py figures/parse.
+# Legal percentages retain their unit and role; no rounding or scale guessing.
+_PERCENT = re.compile(r'(?<![\w.,])(?P<number>[-−+]?\d+(?:[ \u00a0\u202f]\d{3})*(?:[.,]\d+)?)'
+                      r'(?:\s*\([^\n)]{1,80}\))?\s*(?:%|процент\w*)', re.I)
+_CAP = re.compile(r'(?:не\s+более|не\s+выше|не\s+превыш\w*|предел\w*|максим\w*|лимит\w*|ограничен\w*)[^\d%]{0,70}$', re.I)
+_FLOOR = re.compile(r'(?:не\s+менее|не\s+ниже|миним\w*)[^\d%]{0,70}$', re.I)
+_RATE = re.compile(r'\b(?:ставк\w*|неустой\w*|пен[яиюей]+)\b', re.I)
+_CONDITION = re.compile(r'\b(?:если|при|кроме|свыше|превыш\w*|исключен\w*|не\s+более|не\s+менее)\b', re.I)
+_QUALIFIER = re.compile(r'\b(?:если|при|кроме|свыше|превыш\w*|исключен\w*|не\s+более|не\s+менее|'
+                        r'для\s+(?!всех\b|люб\w*\b)|от\s+(?:стоимост\w*|сумм\w*)|за\s+(?:кажд\w*|день))', re.I)
+_POINT = re.compile(r'\b(?:пункт\w*|п\.)\s*(\d+(?:[.\-]\d+)*)', re.I)
+_ACTOR = re.compile(r'\b(покупатель|поставщик|арендатор|арендодатель|заказчик|исполнитель)\s+'
+                    r'(не\s+)?((?:(?:обязан\w*|должен\w*|обязуется)\s+)?'
+                    r'(?:опла\w*|упла\w*|плат\w*|достав\w*|поставля\w*|переда\w*|возвраща\w*))', re.I)
+
+
+def _percentages(text):
+    found = []
+    for match in _PERCENT.finditer(text):
+        prefix = text[max(0, match.start() - 90):match.start()]
+        suffix = text[match.end():match.end() + 65]
+        if re.search(r'\bне\s*$', prefix, re.I) or re.match(
+                r'\s*не\s+(?:установлен|предусмотрен|подтвержден|подтверждён|применя)', suffix, re.I):
+            continue
+        value = Decimal(re.sub(r'[ \u00a0\u202f]', '', match['number']).replace(',', '.').replace('−', '-'))
+        role = 'cap' if _CAP.search(prefix) else 'floor' if _FLOOR.search(prefix) else 'rate'
+        found.append((value, role))
+    return found
+
+
+def _actors(text):
+    found = []
+    for match in _ACTOR.finditer(text):
+        if match[2]:
+            continue
+        action = match[3].casefold()
+        if re.search(r'опла|упла|плат', action):
+            action = 'penalty' if re.search(r'неустой|пен[яиюей]', text[match.end():match.end() + 60], re.I) else 'payment'
+        elif re.search(r'достав|поставля', action):
+            action = 'delivery'
+        elif 'возвраща' in action:
+            action = 'return'
+        else:
+            action = 'transfer'
+        recipient = re.match(r'\s+(покупателю|поставщику|арендатору|арендодателю|заказчику|исполнителю)\b',
+                             text[match.end():], re.I)
+        found.append((match[1].casefold(), action, recipient[1].casefold() if recipient else None))
+    return found
+
+
+def _anchors(text):
+    found = set()
+    for duration in _DURATION.finditer(text):
+        tail = text[duration.end():duration.end() + 180].casefold()
+        if not re.match(r'\s*(?:с\s+(?:даты|момента)|со\s+дня|после|от\s+(?:даты|момента))\b', tail):
+            continue
+        tail = re.split(r'[.;\n]', tail, maxsplit=1)[0]
+        if 'упд' in tail or 'универсального передаточного' in tail:
+            found.add('upd')
+        elif 'спецификаци' in tail:
+            found.add('specification')
+        elif 'поставк' in tail:
+            found.add('delivery')
+        elif 'договор' in tail and re.search(r'заключ|подписан', tail):
+            found.add('contract_signature')
+        elif 'счет' in tail or 'счёт' in tail:
+            found.add('invoice')
+    return found
+
+
+def _percentage_bases(text):
+    found = {}
+    for match in _PERCENT.finditer(text):
+        token = _percentages(text[max(0, match.start() - 90):match.end()])
+        if not token:
+            continue
+        tail = re.split(r'[.;\n%]', text[match.end():match.end() + 150], maxsplit=1)[0].casefold()
+        base = re.search(r'\bот\b.{0,90}', tail)
+        if not base:
+            continue
+        words = base[0]
+        if 'неоплачен' in words:
+            kind = 'unpaid_amount'
+        elif 'непоставлен' in words:
+            kind = 'undelivered_goods'
+        elif re.search(r'(?:цен\w*|сумм\w*)\s+(?:всего\s+)?договора|общей\s+цен', words):
+            kind = 'contract_price'
+        elif 'товар' in words:
+            kind = 'goods'
+        else:
+            continue
+        found.setdefault(token[-1], set()).add(kind)
+    return found
+
+
+def _rate_periods(text):
+    return set('day' if day else 'month' if month else 'year' for day, month, year in re.findall(
+        r'\b(?:за\s+(?:каждый\s+)?|в\s+)(?:(день)|(месяц)|(год))\b', text, re.I))
+
+
+def source_binding(document: Document, passage: Passage) -> dict:
+    """Trusted provenance for a cited excerpt; never import eval labels or answers."""
+    return {'passage_id': passage.passage_id, 'document_id': document.document_id,
+            'title': document.title, 'source_name': document.source_name, 'locator': passage.locator,
+            'contract_numbers': sorted(document_numbers(document.title + ' ' + document.source_name))}
+
+
+def legal_boundary_issues(answer: Answer, query: Query, documents: Mapping[str, Document],
+                          passages: Mapping[str, Passage]) -> tuple[tuple[str, ...], ...]:
+    """Conservative contradiction guards, not a proof of full legal entailment.
+
+    Input must already pass validate_answer. Inspect only each claim's references;
+    another retrieved document or a question's premise cannot supply a legal fact.
+    """
+    results = []
+    bindings = {pid: source_binding(documents[p.document_id], p) for pid, p in passages.items()}
+    identity = DocumentIdentityIndex(tuple(documents.values())).resolve_query(query)
+    query_numbers = (frozenset(n for candidate in identity.candidates for n in candidate.numbers)
+                     if identity.status == 'exact' else document_numbers(query.question))
+    for claim in answer.claims:
+        issues = []
+        cited = [passages[pid] for pid in claim.passage_ids]
+        named = document_numbers(claim.text) or query_numbers
+        if len(named) == 1:
+            foreign = [p for p in cited if bindings[p.passage_id]['contract_numbers']
+                       and not named.intersection(bindings[p.passage_id]['contract_numbers'])]
+            if foreign:
+                issues.append('foreign_contract')
+                cited = [p for p in cited if p not in foreign]
+        evidence = '\n'.join(p.text for p in cited)
+        if _duration_problem(claim.text, evidence):
+            issues.append('duration_or_unit')
+        anchors, expected_anchors = _anchors(claim.text), _anchors(evidence)
+        if anchors and expected_anchors and not anchors.intersection(expected_anchors):
+            issues.append('start_event')
+        actors = _actors(evidence)
+        for actor, action, recipient in _actors(claim.text):
+            expected = {who for who, verb, _ in actors if verb == action}
+            if expected and actor not in expected:
+                issues.append('obligation_actor')
+            recipients = {to for who, verb, to in actors if who == actor and verb == action and to}
+            if recipient and recipients and recipient not in recipients:
+                issues.append('obligation_recipient')
+        percentages, expected = _percentages(claim.text), set(_percentages(evidence))
+        for value, role in percentages:
+            if (value, role) not in expected and (_RATE.search(claim.text) or role != 'rate'
+                                                 or not _ARITHMETIC.search(claim.text)):
+                issues.append('percentage_or_bound')
+        if percentages and _RATE.search(claim.text):
+            bases = _percentage_bases(evidence)
+            for token, kinds in _percentage_bases(claim.text).items():
+                if token in bases and not kinds.issubset(bases[token]):
+                    issues.append('percentage_base')
+            periods, expected_periods = _rate_periods(claim.text), _rate_periods(evidence)
+            if periods and expected_periods and not periods.issubset(expected_periods):
+                issues.append('rate_period')
+            if any(role == 'rate' for _, role in percentages) and _CONDITION.search(evidence) and not _QUALIFIER.search(claim.text):
+                issues.append('rate_condition')
+            caps = {v for v, role in expected if role == 'cap'}
+            if re.search(r'неустой|пен[яиюей]', claim.text, re.I) and any(role == 'rate' for _, role in percentages) and caps:
+                companion = '\n'.join(c.text for c in answer.claims if set(c.passage_ids) & set(claim.passage_ids))
+                if not caps.issubset({v for v, role in _percentages(companion) if role == 'cap'}):
+                    issues.append('penalty_cap')
+        expected_points = set()
+        for passage in cited:
+            expected_points.update(_POINT.findall(passage.locator or ''))
+            expected_points.update(_POINT.findall(passage.text))
+            expected_points.update(re.findall(r'(?m)^\s*(\d+(?:[.\-]\d+)*)(?=[.)]?\s)', passage.text))
+        if set(_POINT.findall(claim.text)) - expected_points:
+            issues.append('clause_locator')
+        if (re.search(r'\b(?:passage|document|doc)[_-][a-z0-9_-]{8,}\b', claim.text, re.I)
+                or any(len(identifier) >= 4 and re.search(r'(?<!\w)' + re.escape(identifier) + r'(?!\w)', claim.text)
+                       for identifier in (*passages, *documents))):
+            issues.append('internal_reference')
+        results.append(tuple(dict.fromkeys(issues)))
+    return tuple(results)
 
 
 

@@ -22,6 +22,16 @@ class EngineNotConfigured(RuntimeError):
     """The project skeleton has no connected retrieval/generation pipeline yet."""
 
 
+def review(query: Query, result: Answer, *, client: Completer,
+           documents: Mapping[str, Document], passages: Sequence[Passage],
+           deadline: float | None = None, context_notes: Mapping | None = None):
+    """Explicit experimental review; ordinary batch/web answer paths do not call it."""
+    from legal_critic import review_answer
+
+    return review_answer(query, result, documents, passages, client,
+                         deadline=deadline, context_notes=context_notes)
+
+
 def answer(
     query: Query, *, client: Completer | None = None,
     documents: Mapping[str, Document] | None = None,
