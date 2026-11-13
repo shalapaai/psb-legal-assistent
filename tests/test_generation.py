@@ -64,7 +64,8 @@ class GenerationTests(unittest.TestCase):
                 result = self.generate(client)
                 self.assertEqual(result.status.value, name)
                 self.assertEqual(result.request_id, "001")
-                self.assertEqual(len(client.calls), 2 if result.claims else 1)
+                self.assertEqual(len(client.calls), 2 if result.claims or result.missing_information
+                                 or result.clarification_question else 1)
                 result.validate_for(self.query, self.documents, self.lookup)
                 self.assertEqual(result.to_submission_row()["answer"], result.to_dict()["answer_text"])
                 self.assertEqual(result.answer_text, render_answer(result, self.documents, self.lookup))
@@ -166,7 +167,7 @@ class GenerationTests(unittest.TestCase):
         result = self.generate(client, passages=[])
         self.assertEqual(result.status, AnswerStatus.INSUFFICIENT_EVIDENCE)
         self.assertIn("Не установлено", result.answer_text)
-        self.assertEqual(len(client.calls), 1)
+        self.assertEqual(len(client.calls), 2)
         self.assertNotIn("в базе нет", result.answer_text.lower())
 
     def test_renderer_includes_missing_information_and_question_in_csv_text(self):

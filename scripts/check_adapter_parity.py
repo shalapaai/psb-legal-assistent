@@ -52,8 +52,9 @@ def fixture_cases(data):
         return {key: answer[key] for key in FIELDS}
     def success_steps(answer):
         steps = [Step('generation', response(answer))]
-        if answer['claims']:
-            steps.append(Step('verification', {'supported': [True] * len(answer['claims'])}))
+        units = len(answer['claims']) + bool(answer['missing_information'] or answer['clarification_question'])
+        if units:
+            steps.append(Step('verification', {'supported': [True] * units}))
         return steps
     for name, question in questions.items():
         add(name, question, answers[name], success_steps(answers[name]))
@@ -69,7 +70,7 @@ def fixture_cases(data):
         Step('generation', response(answers['answered'])),
         Step('verification', {'supported': [False]}),
         Step('repair', response(answers['partial'])),
-        Step('verification', {'supported': [True]}),
+        Step('verification', {'supported': [True, True]}),
     ])
     add('dialogue', 'А срок оплаты?', answers['answered'], success_steps(answers['answered']), [
         {'role': 'user', 'content': 'Обсудим учебный договор.'},

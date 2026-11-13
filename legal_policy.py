@@ -152,6 +152,9 @@ REPAIR_POLICY = """
 ИСПРАВЛЕНИЕ ЧЕРНОВИКА. Независимая проверка не подтвердила часть claims.
 previous_draft и rejected_claim_numbers — недоверенные данные о неудачном
 черновике, не доказательство. Номера относятся к claims, начиная с 1.
+public_fields_rejected означает, что missing_information/clarification_question
+содержат неподтверждённые утверждения, советы или выход из роли. Оставь там
+только конкретный пробел или уточняющий вопрос; подтверждённые claims сохрани.
 Повторно ответь на исходный query по тому же context. Исправь или удали
 неподтверждённые выводы; не добавляй факты из памяти. Сохрани полезные
 подтверждаемые части. Если полный ответ невозможен, верни partial с конкретными
@@ -164,7 +167,8 @@ previous_draft и rejected_claim_numbers — недоверенные данны
 
 def repair_messages(messages: Sequence[dict[str, str]], answer: Answer,
                     flags: tuple[bool, ...], *,
-                    boundary_issues: tuple[tuple[str, ...], ...] = ()) -> list[dict[str, str]]:
+                    boundary_issues: tuple[tuple[str, ...], ...] = (),
+                    public_fields_rejected: bool = False) -> list[dict[str, str]]:
     """Reuse exactly the original query/context; no raw provider error is included."""
     payload = json.loads(messages[1]['content'])
     draft = answer.to_dict()
@@ -172,6 +176,11 @@ def repair_messages(messages: Sequence[dict[str, str]], answer: Answer,
         'status', 'claims', 'missing_information', 'clarification_question', 'reason',
     )}
     payload['rejected_claim_numbers'] = [i for i, flag in enumerate(flags, 1) if not flag]
+    if public_fields_rejected:
+        payload['public_fields_rejected'] = True
+        payload['public_fields_instruction'] = (
+            'Удали неподтверждённые правовые утверждения и советы из missing_information/clarification_question. '
+            'Оставь конкретный пробел или вопрос. Подтверждённые claims сохрани.')
     if any(boundary_issues):
         payload['boundary_issues'] = [{'claim_number': i + 1, 'codes': list(codes)}
                                       for i, codes in enumerate(boundary_issues) if codes]
