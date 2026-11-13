@@ -134,6 +134,38 @@ class EmbeddingSearchIndex:
                      for pid, score in hits)
 
 
+class HybridSearchIndex(EmbeddingSearchIndex):
+    """Fixed reciprocal-rank fusion, with exact document identity ahead of scores.
+
+    BM25 scores and cosine values have different scales: fuse rank positions,
+    not raw numbers. Parameters are fixed before the development-set comparison.
+    An unavailable vector branch returns original BM25 hits and scores exactly.
+    """
+
+    def search(self, query, *, top_k=4, deadline=None):
+        if not isinstance(query, str):
+            raise TypeError('Вопрос должен быть строкой')
+        if type(top_k) is not int or top_k <= 0:
+            raise ValueError('top_k должен быть положительным целым')
+        pool = max(20, top_k * 4)
+        lexical = self.baseline.search(query, top_k=pool)
+        vectors = self.embeddings.search(query, top_k=pool, deadline=deadline)
+        if vectors is None:
+            return lexical[:top_k]
+        scores = {}
+        for ranked in (tuple(h.passage_id for h in lexical), tuple(pid for pid, _ in vectors)):
+            for rank, pid in enumerate(ranked, 1):
+                scores[pid] = scores.get(pid, 0.0) + 1.0 / (60 + rank)
+        numbers = document_numbers(query)
+        exact = {}
+        for pid in scores:
+            document = self.document(self.passage(pid).document_id)
+            exact[pid] = bool(numbers & document_numbers(document.title + ' ' + document.source_name))
+        ordered = sorted(scores, key=lambda pid: (not exact[pid], -scores[pid], pid))
+        return tuple(SearchHit(pid, self.passage(pid).document_id, scores[pid], exact[pid])
+                     for pid in ordered[:top_k])
+
+
 def main(argv: list[str] | None = None) -> int:
     from legal_chunks import chunk_documents
     from legal_loader import CorpusError, load_corpus
