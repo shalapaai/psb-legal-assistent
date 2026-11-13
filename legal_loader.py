@@ -6,6 +6,7 @@ import hashlib
 import json
 import os
 from pathlib import Path, PurePosixPath
+import re
 import stat
 import sys
 import zipfile
@@ -38,6 +39,19 @@ class Corpus:
     documents: tuple[Document, ...]
     inventory: tuple[InventoryEntry, ...]
     relations: tuple[TemporalRelation, ...] = ()
+
+
+_STATUS_BANNER = re.compile(r"^\s*(?:РЕДАКЦИЯ\s+)?УТРАТИЛ[АИ]?\s+СИЛУ\b", re.IGNORECASE)
+
+
+def _title(text: str) -> str:
+    """First meaningful line; a validity banner stays in the text, not the name.
+
+    The 2023 regulation starts with «РЕДАКЦИЯ УТРАТИЛА СИЛУ с 01.03.2025…»;
+    as a title it made every citation read like a status notice.
+    """
+    lines = [line.strip() for line in text.splitlines() if line.strip()]
+    return next((line for line in lines if not _STATUS_BANNER.match(line)), lines[0])
 
 
 def _kind(name: str) -> DocumentKind:
@@ -108,7 +122,7 @@ def load_corpus(data_dir: Path | str | None = None) -> Corpus:
                     raise CorpusError("В корпусе найден пустой TXT")
                 digest = hashlib.sha256(raw).hexdigest()
                 identity = hashlib.sha256((name + "\0" + digest).encode("utf-8")).hexdigest()
-                title = next(line.strip() for line in text.splitlines() if line.strip())
+                title = _title(text)
                 documents.append(Document(
                     document_id="doc-" + identity, title=title,
                     source_name=name, text=text, kind=kind,

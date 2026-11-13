@@ -49,24 +49,34 @@ class ValidationTests(unittest.TestCase):
                 self.assertTrue(render_answer(answer, self.documents, self.passages))
 
     def test_fabricated_file_locator_quote_or_free_text_cannot_enter_schema(self):
+        # Extra model fields are ignored, never rejected wholesale and never
+        # copied: files, locators, quotes, IDs and text stay server-owned.
+        expected = self.validate()
         for field, value in (('source_name', 'invented.txt'), ('locator', 'п. 999'),
                              ('quote', 'Оплата через 90 дней.'), ('answer_text', 'непроверенный текст'),
                              ('sources', [{'document_id': 'invented', 'quote': '90 дней'}]),
                              ('documents', []), ('request_id', 'foreign')):
-            with self.subTest(field=field), self.assertRaises(ValidationError):
-                self.validate(self.draft | {field: value})
+            with self.subTest(field=field):
+                answer = self.validate(self.draft | {field: value})
+                self.assertEqual(answer, expected)
         for field in ('source_name', 'locator', 'quote', 'document_id'):
             draft = deepcopy(self.draft)
             draft['claims'][0][field] = 'fabricated'
-            with self.subTest(claim_field=field), self.assertRaises(ValidationError):
-                self.validate(draft)
+            with self.subTest(claim_field=field):
+                answer = self.validate(draft)
+                self.assertEqual(answer, expected)
+                self.assertNotIn('fabricated', answer.to_json())
 
     def test_unknown_and_excluded_passage_ids_are_blocked(self):
         for pid in ('invented.txt#п.999', next(p for p in self.passages if p != self.pid)):
             draft = deepcopy(self.draft)
             draft['claims'][0]['passage_ids'] = [pid]
-            with self.subTest(pid=pid), self.assertRaises(ValidationError):
-                self.validate(draft, passages={self.pid: self.passages[self.pid]})
+            with self.subTest(pid=pid):
+                answer = self.validate(draft, passages={self.pid: self.passages[self.pid]})
+                self.assertEqual(answer.status, AnswerStatus.INSUFFICIENT_EVIDENCE)
+                self.assertFalse(answer.claims)
+                self.assertFalse(answer.sources)
+                self.assertNotIn(pid, answer.to_json())
 
     def test_answer_quote_must_exist_verbatim_in_original_passage(self):
         answer = self.validate()
@@ -103,10 +113,19 @@ class ValidationTests(unittest.TestCase):
         with self.assertRaises(ValidationError):
             self.validate(documents={d.document_id: replace(d, document_id='fake-file')})
 
-    def test_json_duplicates_constants_and_trailing_text_are_rejected(self):
+    def test_fenced_or_wrapped_json_is_accepted_without_the_wrapper(self):
         valid = json.dumps(self.draft)
-        invalid = [valid + '\nнепроверенный ответ', '```json\n' + valid + '\n```',
-                   valid.replace('"status":', '"status":"partial","status":', 1),
+        expected = self.validate()
+        for text in (valid + '\nнепроверенный ответ', '```json\n' + valid + '\n```',
+                     'Вот ответ:\n' + valid, '```\n' + valid + '\n```'):
+            with self.subTest(text=text[:20]):
+                answer = validate_draft(text, self.query, self.documents, self.passages)
+                self.assertEqual(answer, expected)
+                self.assertNotIn('непроверенный ответ', answer.to_json())
+
+    def test_json_duplicates_and_constants_are_rejected(self):
+        valid = json.dumps(self.draft)
+        invalid = [valid.replace('"status":', '"status":"partial","status":', 1),
                    valid.replace('"text":', '"text":"подмена","text":', 1),
                    valid.replace('null', 'NaN', 1), valid.replace('null', 'Infinity', 1),
                    '[]', 'null', '{}', '"строка"', ' ' * (MAX_DRAFT_CHARS + 1),
@@ -115,18 +134,30 @@ class ValidationTests(unittest.TestCase):
             with self.subTest(text_type=type(text)), self.assertRaises(ValidationError):
                 validate_draft(text, self.query, self.documents, self.passages)
 
-    def test_missing_fields_bad_types_and_inconsistent_status_fail(self):
+    def test_missing_status_bad_types_and_forbidden_status_fail(self):
         cases = [self.draft | {'status': 'technical_error'}, self.draft | {'status': 'new_status'},
-                 self.draft | {'claims': []}, self.draft | {'claims': {}},
-                 self.draft | {'missing_information': 'not a list'},
-                 self.draft | {'claims': [{'text': 'Вывод', 'passage_ids': self.pid}]},
-                 self.draft | {'claims': [{'text': '', 'passage_ids': [self.pid]}]},
-                 self.draft | {'claims': [{'text': 'Вывод', 'passage_ids': [self.pid, self.pid]}]}]
-        for field in self.draft:
-            cases.append({k: v for k, v in self.draft.items() if k != field})
+                 self.draft | {'claims': {}}, {k: v for k, v in self.draft.items() if k != 'status'}]
         for draft in cases:
             with self.subTest(draft=draft), self.assertRaises(ValidationError):
                 self.validate(draft)
+
+    def test_recoverable_shape_slips_are_normalized(self):
+        expected = self.validate()
+        same = [self.draft | {'missing_information': 'not a list'},
+                self.draft | {'claims': [{'text': self.draft['claims'][0]['text'], 'passage_ids': self.pid}]},
+                self.draft | {'claims': [{'text': self.draft['claims'][0]['text'], 'passage_ids': [self.pid, self.pid]}]},
+                self.draft | {'clarification_question': '', 'reason': ''}]
+        same += [{k: v for k, v in self.draft.items() if k != field}
+                 for field in ('missing_information', 'clarification_question', 'reason')]
+        for draft in same:
+            with self.subTest(draft=draft):
+                self.assertEqual(self.validate(draft).claims, expected.claims)
+        for draft in (self.draft | {'claims': []}, {k: v for k, v in self.draft.items() if k != 'claims'},
+                      self.draft | {'claims': [{'text': '', 'passage_ids': [self.pid]}]}):
+            with self.subTest(empty=draft):
+                answer = self.validate(draft)
+                self.assertEqual(answer.status, AnswerStatus.INSUFFICIENT_EVIDENCE)
+                self.assertFalse(answer.claims)
 
     def test_unverified_draft_never_reaches_ready_answer_or_leaks_raw_text(self):
         marker = 'RAW_UNVERIFIED_PROVIDER_CONTENT_917'
@@ -140,9 +171,8 @@ class ValidationTests(unittest.TestCase):
         self.assertFalse(result.claims)
         self.assertFalse(result.sources)
         self.assertNotIn(marker, result.to_json())
-        with self.assertRaises(ValidationError) as error:
-            self.validate(draft)
-        self.assertNotIn(marker, str(error.exception))
+        # The decoder ignores the model's own answer_text entirely.
+        self.assertNotIn(marker, self.validate(draft).to_json())
 
     def test_evidence_deduplication_and_no_mutation(self):
         self.draft['claims'].append(deepcopy(self.draft['claims'][0]))

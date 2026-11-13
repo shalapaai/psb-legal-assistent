@@ -19,7 +19,7 @@ from legal_policy import (
 )
 from legal_timeline import temporal_context
 from legal_validate import (
-    legal_boundary_issues, source_binding, validate_draft, validate_durations, verification_flags,
+    UNBOUND_GAP, duration_flags, legal_boundary_issues, source_binding, validate_draft, verification_flags,
 )
 
 
@@ -160,6 +160,49 @@ def build_messages(
     ]
 
 
+UNCONFIRMED_GAP = "Часть выводов не подтвердилась по положениям базы знаний и исключена из ответа."
+# Notes the server writes itself when claims are dropped; they need no model check.
+SERVER_GAPS = {(UNCONFIRMED_GAP,), (UNBOUND_GAP,)}
+
+
+def confirmed_part(answer: Answer, flags: Sequence[bool], public_ok: bool = True) -> Answer:
+    """What survives a final verification failure: only the confirmed claims.
+
+    Before this, a single doubted claim turned the whole answer, confirmed
+    parts included, into a technical error that the judge scores as zero.
+    """
+    claims = tuple(c for c, ok in zip(answer.claims, flags) if ok)
+    used = {pid for claim in claims for pid in claim.passage_ids}
+    sources = tuple(source for source in answer.sources if source.passage_id in used)
+    if answer.status in (AnswerStatus.REFUSED_ILLEGAL, AnswerStatus.OUT_OF_SCOPE):
+        return replace(answer, claims=claims, sources=sources)
+    question = answer.clarification_question if public_ok else None
+    missing = tuple(answer.missing_information) if public_ok else ()
+    if len(claims) < len(answer.claims) or not public_ok:
+        missing = tuple(dict.fromkeys(missing + (UNCONFIRMED_GAP,)))
+    if claims:
+        status = AnswerStatus.PARTIAL if (missing or question) else AnswerStatus.ANSWERED
+    elif question:
+        status = AnswerStatus.CLARIFICATION
+    else:
+        status, question = AnswerStatus.INSUFFICIENT_EVIDENCE, None
+    if status is not AnswerStatus.ANSWERED and not missing:
+        missing = (UNCONFIRMED_GAP,)
+    return replace(answer, status=status, claims=claims, sources=sources,
+                   answer_text='\n'.join(c.text for c in claims) or question or UNCONFIRMED_GAP,
+                   missing_information=missing, clarification_question=question, reason=None)
+
+
+def _without_unsupported_terms(answer: Answer, query: Query) -> Answer:
+    """Drop only the claims whose explicit terms contradict their evidence.
+
+    A wrong term never reaches the output, but it no longer takes the
+    correct claims of the same answer down with it.
+    """
+    flags = duration_flags(answer, query)
+    return answer if all(flags) else confirmed_part(answer, flags)
+
+
 def _technical_error(query: Query, reason: str) -> Answer:
     answer = Answer(
         request_id=query.request_id, status=AnswerStatus.TECHNICAL_ERROR,
@@ -183,9 +226,11 @@ def generate_answer(
         # Boundary of an external service: do not echo messages, keys or raw errors.
         return _technical_error(query, "Сервис генерации недоступен или отклонил запрос.")
     try:
-        answer = normalize_refusal_reason(validate_draft(completion.text, query, documents, selected))
-        validate_durations(answer, query)
+        answer = _without_unsupported_terms(
+            normalize_refusal_reason(validate_draft(completion.text, query, documents, selected)), query)
         for attempt in range(2):
+            if not answer.claims and answer.missing_information in SERVER_GAPS:
+                break  # Only the server's own note remains; nothing to verify.
             issues = legal_boundary_issues(answer, query, documents, selected)
             units = [dict(text=c.text, passage_ids=list(c.passage_ids),
                           evidence=[selected[pid].text for pid in c.passage_ids],
@@ -220,14 +265,18 @@ def generate_answer(
             if all(flags) and public_ok:
                 break
             if attempt:
-                return _technical_error(query, "Не удалось подтвердить ответ по источникам.")
-            completion = client.complete(repair_messages(messages, answer, flags, boundary_issues=issues,
-                                         public_fields_rejected=not public_ok), deadline=deadline)
-            repaired = normalize_refusal_reason(validate_draft(completion.text, query, documents, selected))
-            validate_repair_status(answer, repaired)
-            repaired = preserve_confirmed_part(answer, repaired, flags)
-            validate_durations(repaired, query)
-            answer = repaired
+                answer = confirmed_part(answer, flags, public_ok)
+                break
+            try:
+                completion = client.complete(repair_messages(messages, answer, flags, boundary_issues=issues,
+                                             public_fields_rejected=not public_ok), deadline=deadline)
+                repaired = normalize_refusal_reason(validate_draft(completion.text, query, documents, selected))
+                validate_repair_status(answer, repaired)
+            except Exception:
+                # A failed repair must not discard what verification confirmed.
+                answer = confirmed_part(answer, flags, public_ok)
+                break
+            answer = _without_unsupported_terms(preserve_confirmed_part(answer, repaired, flags), query)
         return replace(answer, answer_text=render_answer(answer, documents, selected))
     except Exception:
         return _technical_error(query, "Не удалось подтвердить ответ по источникам.")

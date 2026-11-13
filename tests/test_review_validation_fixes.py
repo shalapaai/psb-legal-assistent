@@ -57,6 +57,13 @@ class ReviewValidationFixTests(unittest.TestCase):
         result = generate_answer(Query('review', question), self.documents, [passage], client, deadline=12345)
         return result, client
 
+    def assertWithheld(self, result, text):
+        """The contradicted claim is dropped, not published and not a service error."""
+        self.assertEqual(result.status, AnswerStatus.INSUFFICIENT_EVIDENCE)
+        self.assertFalse(result.claims)
+        self.assertFalse(result.sources)
+        self.assertNotIn(text, result.answer_text)
+
     def test_spelled_source_duration_accepts_equivalent_digits_on_actual_probation_clause(self):
         result, client = self.generate(draft('Срок испытания главного бухгалтера не может превышать 6 месяцев.',
             self.probation.passage_id), self.probation, question='Максимальный срок испытания главного бухгалтера?')
@@ -82,15 +89,15 @@ class ReviewValidationFixTests(unittest.TestCase):
                      'Оплата за 900 дней, поскольку 1+1=2.'):
             with self.subTest(text=text):
                 result = generate_answer(Query('bad', 'Когда оплатить?'), {'test': doc}, [p], Client(draft(text, p.passage_id)))
-                self.assertEqual(result.status, AnswerStatus.TECHNICAL_ERROR)
+                self.assertWithheld(result, text)
 
     def test_spelled_duration_keeps_the_same_start_event_guard(self):
         source = 'Покупатель оплачивает в течение пяти дней с даты подписания договора.'
         doc = Document('test', 'Условие', 'rule.txt', source, DocumentKind.COMPANY)
         p = Passage('test-p', doc.document_id, source, 0, len(source))
-        value = draft('Покупатель оплачивает в течение 5 дней с даты подписания УПД.', p.passage_id)
-        result = generate_answer(Query('bad-anchor', 'Когда оплатить?'), {'test': doc}, [p], Client(value))
-        self.assertEqual(result.status, AnswerStatus.TECHNICAL_ERROR)
+        text = 'Покупатель оплачивает в течение 5 дней с даты подписания УПД.'
+        result = generate_answer(Query('bad-anchor', 'Когда оплатить?'), {'test': doc}, [p], Client(draft(text, p.passage_id)))
+        self.assertWithheld(result, text)
 
     def test_unverified_question_and_missing_information_never_reach_output(self):
         for status in ('clarification', 'insufficient_evidence', 'partial'):
@@ -100,7 +107,10 @@ class ReviewValidationFixTests(unittest.TestCase):
                              clarification_question='Уточните номер договора; ставка всегда 50% в день.'
                              if status != 'insufficient_evidence' else None)
                 result, client = self.generate(value, public_verdict=False)
-                self.assertEqual(result.status, AnswerStatus.TECHNICAL_ERROR)
+                # Rejected public fields are dropped; a verified claim survives.
+                expected = AnswerStatus.PARTIAL if status == 'partial' else AnswerStatus.INSUFFICIENT_EVIDENCE
+                self.assertEqual(result.status, expected)
+                self.assertIsNone(result.clarification_question)
                 self.assertNotIn('50%', result.answer_text)
                 self.assertEqual(len(client.calls), 4)
                 self.assertTrue(client.calls[2][0]['public_fields_rejected'])
@@ -148,7 +158,7 @@ class ReviewValidationFixTests(unittest.TestCase):
         text = self.calculated().replace(' (0,1% × 10 = 1%)', '').replace('составляет 1%', 'ставка составляет 1% за день')
         result, _ = self.generate(draft(text, self.penalty.passage_id),
             question='Неустойка за десять дней просрочки поставки по П-17/2024?')
-        self.assertEqual(result.status, AnswerStatus.TECHNICAL_ERROR)
+        self.assertWithheld(result, text)
 
     def test_bad_calculations_do_not_bypass_rate_base_period_or_cap_guards(self):
         for text in (self.calculated().replace('× 10 = 1%', '× 10 = 2%'),
@@ -160,7 +170,7 @@ class ReviewValidationFixTests(unittest.TestCase):
             with self.subTest(text=text):
                 result, _ = self.generate(draft(text, self.penalty.passage_id),
                     question='Неустойка за десять дней просрочки поставки по П-17/2024?')
-                self.assertEqual(result.status, AnswerStatus.TECHNICAL_ERROR)
+                self.assertWithheld(result, text)
 
 
 if __name__ == '__main__':
