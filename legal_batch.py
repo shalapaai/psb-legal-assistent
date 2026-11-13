@@ -108,6 +108,8 @@ def _pending_row(query: Query) -> dict[str, str]:
 
 def _batch_worker(queries, data_dir, deadline, connection, observe=False):
     """Child owns the HTTP client; the supervisor can terminate stalled I/O."""
+    from concurrent.futures import FIRST_COMPLETED, ThreadPoolExecutor, wait
+    from threading import Lock, local
     import time
     from legal_chunks import chunk_documents
     from legal_client import ProxyClient
@@ -115,12 +117,18 @@ def _batch_worker(queries, data_dir, deadline, connection, observe=False):
     from legal_engine import RetrievalEngine
     from legal_loader import load_corpus
 
-    request_id = None
+    request = local()
+    send_lock = Lock()
+
+    def send(message):
+        # Connection.send is not safe for concurrent writers: protect full frames.
+        with send_lock:
+            connection.send(message)
 
     def emit(event):
         if observe:
             try:
-                connection.send(('telemetry', event | {'request_id': request_id}))
+                send(('telemetry', event | {'request_id': getattr(request, 'request_id', None)}))
             except (OSError, EOFError):
                 pass
 
@@ -143,30 +151,73 @@ def _batch_worker(queries, data_dir, deadline, connection, observe=False):
                 client = ObservedClient(raw_client, emit)
                 emit({'kind': 'prepared', 'corpus_sha256': corpus_fingerprint(corpus),
                       'configuration_sha256': configuration_fingerprint(settings),
-                      'documents': len(corpus.documents), 'passages': len(passages)})
+                      'documents': len(corpus.documents), 'passages': len(passages),
+                      'max_workers': settings.max_workers})
             started = time.monotonic()
             engine = RetrievalEngine(corpus.documents, passages, client, top_k=settings.top_k)
             stage('index', started)
-            for index, query in enumerate(queries):
-                if time.monotonic() >= deadline:
-                    break
-                request_id = query.request_id
+            def process_one(query):
+                request.request_id = query.request_id
                 started = time.monotonic()
                 emit({'kind': 'request_start'})
                 status = 'technical_error'
                 try:
-                    result = engine.answer(query, deadline=deadline)
-                    if result.request_id != query.request_id:
-                        raise ValueError()
-                    row = result.to_submission_row()
-                    status = result.status.value
+                    if time.monotonic() >= deadline:
+                        row, status = _timeout_row(query), 'deadline_exceeded'
+                    else:
+                        result = engine.answer(query, deadline=deadline)
+                        if result.request_id != query.request_id:
+                            raise ValueError()
+                        row = result.to_submission_row()
+                        status = result.status.value
                 except Exception:
                     row = _timeout_row(query) if time.monotonic() >= deadline else _technical_row(query)
-                emit({'kind': 'request_done', 'seconds': time.monotonic() - started, 'status': status})
-                connection.send(('row', index, row))
-        connection.send(('done',))
+                    if time.monotonic() >= deadline:
+                        status = 'deadline_exceeded'
+                finally:
+                    emit({'kind': 'request_done', 'seconds': time.monotonic() - started, 'status': status})
+                    del request.request_id
+                return row
+
+            workers = min(settings.max_workers, len(queries))
+            scheduled = iter(enumerate(queries))
+            completed = 0
+            # Keep only MAX_WORKERS futures, not an unbounded queue of hidden N.
+            with ThreadPoolExecutor(max_workers=workers, thread_name_prefix='legal-query') as pool:
+                pending = {}
+
+                def submit_next():
+                    if time.monotonic() < deadline:
+                        item = next(scheduled, None)
+                        if item is not None:
+                            index, query = item
+                            pending[pool.submit(process_one, query)] = index
+
+                for _ in range(workers):
+                    submit_next()
+                try:
+                    while pending and time.monotonic() < deadline:
+                        done, _ = wait(pending, timeout=max(0, deadline - time.monotonic()),
+                                       return_when=FIRST_COMPLETED)
+                        if not done:
+                            break
+                        for future in done:
+                            index = pending.pop(future)
+                            send(('row', index, future.result()))
+                            completed += 1
+                            submit_next()
+                finally:
+                    for future in pending:
+                        future.cancel()
+            # If HTTP stalls, the parent still terminates this entire process at
+            # the same deadline; no executor thread can hold the supervisor open.
+        if completed == len(queries):
+            send(('done',))
     except Exception:
-        connection.send(('error',))
+        try:
+            send(('error',))
+        except (OSError, EOFError):
+            pass
     finally:
         connection.close()
 

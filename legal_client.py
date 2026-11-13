@@ -154,23 +154,27 @@ class ProxyClient:
                 timeout = min(self.settings.timeout_seconds, remaining)
                 attempt_started = self._clock()
                 self._emit({'kind': 'http_start'})
+                response = None
+                transport_failed = False
                 try:
-                    try:
-                        response = self._http.post(
-                            self.settings.base_url + route,
-                            headers={"Authorization": "Bearer " + self.settings.api_key},
-                            json=payload,
-                            timeout=httpx.Timeout(
-                                timeout, connect=min(self.settings.connect_timeout_seconds, timeout)
-                            ),
-                            follow_redirects=False,
-                        )
-                    finally:
-                        self._emit({'kind': 'http_end', 'seconds': self._clock() - attempt_started})
+                    response = self._http.post(
+                        self.settings.base_url + route,
+                        headers={"Authorization": "Bearer " + self.settings.api_key},
+                        json=payload,
+                        timeout=httpx.Timeout(
+                            timeout, connect=min(self.settings.connect_timeout_seconds, timeout)
+                        ),
+                        follow_redirects=False,
+                    )
                 except httpx.TransportError:
                     # Never propagate provider/transport text or its request object.
                     last_error = RequestError(retryable=True)
-                else:
+                    transport_failed = True
+                finally:
+                    self._emit({'kind': 'http_end', 'seconds': self._clock() - attempt_started,
+                                'status_code': response.status_code if response is not None else None,
+                                'transport_failed': transport_failed})
+                if response is not None:
                     if self._clock() >= stop:
                         raise DeadlineExceeded("Ответ прокси получен после бюджета времени")
                     code = response.status_code
@@ -207,6 +211,8 @@ class ProxyClient:
                 raise last_error from None
             if delay >= stop - self._clock():
                 raise DeadlineExceeded("Не хватает бюджета времени для повтора")
+            self._emit({'kind': 'retry_wait', 'delay_seconds': delay,
+                        'status_code': last_error.status_code})
             if delay:
                 self._sleep(delay)
         raise AssertionError("Недостижимое состояние повторов")

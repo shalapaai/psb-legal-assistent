@@ -44,9 +44,18 @@ class ObservedClient:
         started = time.monotonic()
         try:
             result = self.client.complete(messages, deadline=deadline)
-        except Exception:
+        except Exception as error:
+            from legal_client import AuthenticationError, DeadlineExceeded, ProtocolError, RequestError
+            from legal_config import ConfigurationError
+
+            kind = ('authentication' if isinstance(error, AuthenticationError) else
+                    'protocol' if isinstance(error, ProtocolError) else
+                    'deadline' if isinstance(error, DeadlineExceeded) else
+                    'transient' if isinstance(error, RequestError) and error.retryable else
+                    'request' if isinstance(error, RequestError) else
+                    'configuration' if isinstance(error, ConfigurationError) else 'internal')
             self.emit({'kind': 'call_end', 'success': False,
-                       'seconds': time.monotonic() - started, 'usage': None})
+                       'seconds': time.monotonic() - started, 'usage': None, 'error_kind': kind})
             raise
         usage = getattr(result, 'usage', None)
         self.emit({'kind': 'call_end', 'success': True, 'seconds': time.monotonic() - started,
@@ -93,6 +102,7 @@ class RunReport:
                      'corpus_sha256': None, 'configuration_sha256': None,
                      'started_at_utc': datetime.now(timezone.utc).isoformat(),
                      'batch_status': 'running', 'stages_seconds': {}, 'requests': [],
+                     'timing_semantics': 'Call/HTTP durations sum overlapping requests, not wall time; retry delays are scheduled backoff.',
                      'cost_rub': None, 'cost_reason': 'tariff_not_provided',
                      'legal_quality_evaluated': False}
 
@@ -102,6 +112,7 @@ class RunReport:
             'calls_started': 0, 'calls_completed': 0, 'calls_failed': 0,
             'phases': {'generation': 0, 'verification': 0, 'repair': 0},
             'http_attempts_started': 0, 'http_attempts_completed': 0,
+            'http_status_counts': {}, 'api_error_counts': {}, 'retry_waits': 0, 'retry_delay_seconds': 0,
             'usage_reports': 0, 'missing_usage': 0, 'known_usage': None}
             for q in queries]
         self.by_id = {r['request_id']: r for r in self.data['requests']}
@@ -117,6 +128,8 @@ class RunReport:
         elif kind == 'prepared':
             for key in ('corpus_sha256', 'documents', 'passages'):
                 self.data[key] = event[key]
+            if 'max_workers' in event:
+                self.data['batch_parameters']['max_workers'] = event['max_workers']
             self.data['settings_sha256'] = event['configuration_sha256']
             self.data['configuration_sha256'] = fingerprint({
                 'settings_sha256': event['configuration_sha256'],
@@ -134,12 +147,21 @@ class RunReport:
             elif kind == 'http_end':
                 row['http_attempts_completed'] += 1
                 self.stage('http_attempts', event['seconds'])
+                status = 'transport_error' if event.get('transport_failed') else str(event.get('status_code'))
+                if event.get('transport_failed') or event.get('status_code') is not None:
+                    row['http_status_counts'][status] = row['http_status_counts'].get(status, 0) + 1
+            elif kind == 'retry_wait':
+                row['retry_waits'] += 1
+                row['retry_delay_seconds'] += event['delay_seconds']
             elif kind == 'call_start':
                 row['calls_started'] += 1
                 row['phases'][event['phase']] += 1
             elif kind == 'call_end':
                 row['calls_completed'] += 1
                 row['calls_failed'] += int(not event['success'])
+                error_kind = event.get('error_kind')
+                if error_kind:
+                    row['api_error_counts'][error_kind] = row['api_error_counts'].get(error_kind, 0) + 1
                 self.stage('model_calls', event['seconds'])
                 usage = event['usage']
                 if usage is None:
@@ -165,7 +187,9 @@ class RunReport:
         rows = self.data['requests']
         totals = {key: sum(r[key] for r in rows) for key in (
             'calls_started', 'calls_completed', 'calls_failed', 'http_attempts_started',
-            'http_attempts_completed', 'usage_reports', 'missing_usage')}
+            'http_attempts_completed', 'usage_reports', 'missing_usage', 'retry_waits', 'retry_delay_seconds')}
+        for name in ('http_status_counts', 'api_error_counts'):
+            totals[name] = {key: sum(r[name].get(key, 0) for r in rows) for key in {k for r in rows for k in r[name]}}
         totals['known_usage'] = None if not totals['usage_reports'] else {
             key: sum((r['known_usage'] or {}).get(key, 0) for r in rows)
             for key in ('prompt_tokens', 'completion_tokens', 'total_tokens')}
