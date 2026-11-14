@@ -107,17 +107,18 @@ class ProseEngineTests(unittest.TestCase):
         result = self.engine(client).answer(Query('1', 'Арендная плата?'))
         self.assertEqual(result.answer_text, 'Плата 450 000 рублей (п. 3.1).')
 
-    def test_a_worse_regeneration_keeps_the_first_draft(self):
+    def test_a_worse_regeneration_keeps_only_supported_assertions(self):
         first = 'Плата 450 000 рублей, рост до 999 000.'
         client = ScriptedClient(first, 'Плата 111 111 и 222 222 рублей.')
         result = self.engine(client).answer(Query('1', 'Арендная плата?'))
-        self.assertEqual(result.answer_text, first)
+        self.assertEqual(result.answer_text, 'Плата 450 000 рублей.')
 
     def test_no_regeneration_close_to_the_batch_deadline(self):
         client = ScriptedClient('Плата 470 000 рублей.')
         engine = self.engine(client, clock=lambda: 1000.0)
         result = engine.answer(Query('1', 'Арендная плата?'), deadline=1010.0)
-        self.assertEqual(result.answer_text, 'Плата 470 000 рублей.')
+        self.assertNotIn('470', result.answer_text)
+        self.assertIn('«', result.answer_text)
         self.assertEqual(len(client.calls), 1)
 
     def test_model_outage_falls_back_to_the_closest_clause_not_a_service_message(self):
