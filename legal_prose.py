@@ -36,6 +36,12 @@ MIN_GENERATION_TOKENS = 2_048
 LAW_CONTEXT_CHARS = 36_000
 FULL_LAW_DOCUMENT_CHARS = 16_000
 LAW_PASSAGES_PER_QUERY = 10
+COMPANY_HITS_FOR_DATES = 3
+LAW_HITS_FOR_DATES = 3
+RELATIVE_HIT_SCORE = 0.5
+_LAW_WORDS = re.compile(r'\b(?:закон\w*|кодекс\w*|тк|нк|гк|коап|фз|налог\w*|штраф\w*|мрот)\b', re.I)
+DATE_BRIEF_TITLE = ('СПРАВКА О ДАТАХ (рассчитана по датам из вопроса и документов; '
+                    'это не источник — ссылайся на сами документы)')
 # Below this many seconds before the batch deadline a regeneration is skipped.
 REGENERATION_RESERVE_SECONDS = 45.0
 
@@ -45,7 +51,7 @@ SYSTEM_PROMPT = """Ты — юридический ассистент сотру
 1. Опирайся только на документы из сообщения. Числа, суммы, сроки, ставки, проценты, даты, номера пунктов и статей бери только из них. Ничего не добавляй по памяти, даже если уверен.
 2. Первое предложение — прямой ответ на вопрос: «Да», «Нет», сумма, срок, ставка, порядок. Затем коротко обоснуй.
 3. Ссылайся на документ и пункт в скобках: «(п. 3.1 договора аренды № А-08/2024)», «(ст. 70 ТК РФ)», «(ч. 2 ст. 13.11 КоАП РФ)». Если вывод держится на формулировке, процитируй её дословно в кавычках.
-4. Редакции. Применяй редакцию, действовавшую на дату события из вопроса; если даты нет — действующую на сегодня. Оговорку «ответ дан на текущую дату» добавляй, только если у документа есть несколько редакций или изменения вступают в силу в разные даты; для договора с единственной редакцией дату не упоминай. Если другая редакция дала бы иной ответ, упомяни это одной фразой. Утратившая силу редакция применяется только к событиям периода её действия. Учитывай дополнительные соглашения (с какой даты и к каким партиям они применяются) и письма, дополняющие регламенты. Пометки «изменена с …» в законах показывают дату вступления изменений в силу.
+4. Редакции. Применяй редакцию, действовавшую на дату события из вопроса; если даты нет — действующую на сегодня. Оговорку «ответ дан на текущую дату» добавляй, только если у документа есть несколько редакций или изменения вступают в силу в разные даты; для договора с единственной редакцией дату не упоминай. Если другая редакция дала бы иной ответ, упомяни это одной фразой. Утратившая силу редакция применяется только к событиям периода её действия. Учитывай дополнительные соглашения (с какой даты и к каким партиям они применяются) и письма, дополняющие регламенты. Условия о датах читай буквально: «после 1 октября» не включает 1 октября, «с 21 апреля» включает 21 апреля; дата поставки не заменяет дату подписания спецификации. Пометка в законе «… изменен(а) с <даты>» над нормой — дата вступления изменения: если она не позже даты выгрузки, текст ниже уже изменён, а прежней редакции в базе нет; если позже — изменение ещё не вступило и его текста в базе нет. Прежние и будущие редакции законов по памяти не восстанавливай — скажи, что их нет в базе. Если в сообщении есть «Справка о датах», она рассчитана по датам из вопроса и документов: опирайся на неё, а ссылайся на сами документы.
 5. Если в вопросе неверная предпосылка (другая сумма, срок, номер, контрагент), прямо поправь её по документу.
 6. Похожие контрагенты (например, ООО «Альфа-Трейд» и ООО «Альфа-Трейдинг») — разные договоры с разными условиями; не переноси условия между ними. Если из вопроса неясно, о каком договоре речь, кратко ответь по каждому и попроси уточнить. Никогда не отвечай одним встречным вопросом.
 7. Если нужной нормы или документа в базе нет, скажи прямо, чего именно не хватает (например, «в базе знаний нет норм о пособиях по беременности и родам»), и не отвечай по памяти. Если база отвечает на вопрос частично, дай подтверждённую часть и назови, чего не хватает.
@@ -181,12 +187,14 @@ class ProseEngine:
     """Answer one query with full company context plus retrieved laws."""
 
     def __init__(self, documents: Sequence[Document], passages: Sequence[Passage], client, *,
-                 retrieval=None, today: date | None = None, max_tokens: int = 1024,
+                 retrieval=None, today: date | None = None, max_tokens: int = 1024, reranker=None,
                  clock=time.monotonic):
-        from legal_search import SearchIndex
+        from legal_search import SearchIndex, tokenize
+        from legal_timeline import build_timeline
 
         self._documents = {d.document_id: d for d in documents}
         self._identities = DocumentIdentityIndex(documents)
+        self._relations = build_timeline(tuple(documents)).relations
         self._company = sorted((d for d in documents if d.kind is DocumentKind.COMPANY),
                                key=display_name)
         laws = [d for d in documents if d.kind is DocumentKind.LAW]
@@ -194,8 +202,18 @@ class ProseEngine:
         company_ids = {d.document_id for d in self._company}
         self._law_index = SearchIndex(laws, [p for p in passages if p.document_id in law_ids]) \
             if laws else None
+        if reranker is not None and self._law_index is not None:
+            from legal_rerank import RerankedSearch
+
+            self._law_index = RerankedSearch(self._law_index, reranker)
         self._company_index = SearchIndex(self._company, [p for p in passages if p.document_id in company_ids]) \
             if self._company else None
+        self._whole_documents = SearchIndex(documents, [
+            Passage('document-' + d.document_id, d.document_id, d.text, 0, len(d.text))
+            for d in documents]) if self._company else None
+        company_terms = set().union(*(set(tokenize(d.text)) for d in self._company))
+        self._law_topics = set().union(*(set(tokenize(d.title)) for d in laws)) - company_terms
+        self._law_topics.difference_update(tokenize('Источник изменения дополнения редакция'))
         self._client = client
         self._retrieval = retrieval
         self._today = today or date.today()
@@ -223,11 +241,11 @@ class ProseEngine:
                 ordered.setdefault(hit.passage_id, self._law_index.passage(hit.passage_id))
         return list(ordered.values())
 
-    def _law_context(self, passages: list[Passage]) -> str:
+    def _law_context(self, passages: list[Passage]) -> tuple[str, dict[str, list[Passage]]]:
         by_document: dict[str, list[Passage]] = {}
         for passage in passages:
             by_document.setdefault(passage.document_id, []).append(passage)
-        blocks, size = [], 0
+        blocks, size, shown = [], 0, {}
         for document_id, selected in by_document.items():
             document = self._documents[document_id]
             if len(document.text) <= FULL_LAW_DOCUMENT_CHARS:
@@ -241,12 +259,58 @@ class ProseEngine:
             if size + len(body) > LAW_CONTEXT_CHARS and blocks:
                 continue
             blocks.append(f'=== {display_name(document)} ===\n{body}')
+            shown[document_id] = selected
             size += len(body)
-        return '\n\n'.join(blocks)
+        return '\n\n'.join(blocks), shown
+
+    def _focus_laws(self, query: Query) -> set[str]:
+        from legal_search import tokenize
+
+        words = set(tokenize(query.question))
+        if self._law_index is None or not (words & self._law_topics or _LAW_WORDS.search(query.question)):
+            return set()
+        hits = self._law_index.search(query.question, top_k=LAW_HITS_FOR_DATES)
+        best = max((h.score for h in hits), default=0.0)
+        return {h.document_id for h in hits if h.score >= best * RELATIVE_HIT_SCORE}
+
+    def _focus_company(self, query: Query) -> set[str]:
+        from legal_history import retrieval_text
+        from legal_retrieval import related_documents
+
+        if self._whole_documents is None:
+            return set()
+        hits = self._whole_documents.search(retrieval_text(query), top_k=COMPANY_HITS_FOR_DATES)
+        best = max((h.score for h in hits), default=0.0)
+        editions = [link for link in self._relations if link.kind == 'replaces']
+        return related_documents({h.document_id for h in hits if h.score >= best * RELATIVE_HIT_SCORE},
+                                 editions)
+
+    def date_brief(self, query: Query, shown_laws: dict[str, list[Passage]]) -> str:
+        from legal_timeline import company_date_notes, law_change_notes, query_periods
+
+        periods, _ = query_periods(query)
+        notes = []
+        if any(p.role != 'reference' for p in periods):
+            chosen = self._focus_company(query)
+            documents = [d for d in self._company if d.document_id in chosen]
+            notes += company_date_notes(periods, documents, self._relations,
+                                        {d.document_id: display_name(d) for d in documents})
+        focus = self._focus_laws(query) if shown_laws else set()
+        for document_id, passages in shown_laws.items():
+            if document_id not in focus:
+                continue
+            document = self._documents[document_id]
+            changes = law_change_notes(document, passages, periods, today=self._today,
+                                       whole_document=len(document.text) <= FULL_LAW_DOCUMENT_CHARS)
+            if changes:
+                notes.append(display_name(document) + ' (выгрузка '
+                             + f'{document.snapshot_date:%d.%m.%Y}): ' + '; '.join(changes))
+        return '\n'.join([DATE_BRIEF_TITLE] + ['- ' + n for n in notes]) if notes else ''
 
     def build_messages(self, query: Query, law_passages: list[Passage]) -> list[dict[str, str]]:
         company = '\n\n'.join(f'=== {display_name(d)} ===\n{d.text.strip()}' for d in self._company)
-        laws = self._law_context(law_passages) or '(подходящих статей законов поиск не нашёл)'
+        laws, shown_laws = self._law_context(law_passages)
+        laws = laws or '(подходящих статей законов поиск не нашёл)'
         parts = [
             'Перечень всех документов базы знаний:\n' + self._catalog,
             'ДОКУМЕНТЫ КОМПАНИИ\n\n' + company,
@@ -256,6 +320,9 @@ class ProseEngine:
             dialogue = '\n'.join(('Пользователь: ' if m.role is MessageRole.USER else 'Ассистент: ')
                                  + m.content for m in query.history)
             parts.append('ИСТОРИЯ ДИАЛОГА\n' + dialogue)
+        brief = self.date_brief(query, shown_laws)
+        if brief:
+            parts.append(brief)
         parts.append('ВОПРОС\n' + query.question)
         system = SYSTEM_PROMPT.replace('{today}', self._today.strftime('%d.%m.%Y'))
         return [{'role': 'system', 'content': system},
@@ -294,7 +361,7 @@ class ProseEngine:
     def _claim_support(self, draft: str, query: Query,
                        law_passages: list[Passage]) -> tuple[list[str], list[str]]:
         """Keep prose except for demonstrable numeric mismatches in its evidence."""
-        law_context = self._law_context(law_passages)
+        law_context, _ = self._law_context(law_passages)
         asked = self._identities.resolve_query(query)
         kept, problems = [], []
         for claim in _prose_claims(draft):

@@ -159,3 +159,29 @@ test('new dialog and scenario switch clear the previous document panel', async (
   await expect(page.getByRole('dialog')).toHaveCount(0)
   await expect(page.locator('.user-message')).toHaveCount(0)
 })
+
+test('quote context marks the parent clause without rewording the original', async ({ page }) => {
+  await loadExample(page)
+  await page.getByRole('button', { name: 'Показать основание 2' }).click()
+  const dialog = page.getByRole('dialog')
+  await expect(dialog.locator('mark')).toHaveText(targetPassage.text)
+  await expect(dialog.locator('[data-context="parent"]')).toHaveText('3. Арендная плата')
+  const legend = dialog.getByRole('group', { name: 'Контекст основания в тексте' })
+  await expect(legend.getByRole('button', { name: 'Родительский пункт' })).toBeVisible()
+  expect(await dialog.locator('.document-text').textContent()).toBe(fullDocument.text)
+  await legend.getByRole('button', { name: 'Родительский пункт' }).click()
+  await expect(dialog.locator('[data-context="parent"]')).toBeInViewport()
+})
+
+test('a second citation opens its own passage, not the first one', async ({ page }) => {
+  await loadExample(page)
+  const first = original.cases.find((item: { name: string }) => item.name === 'lease_answered').answer.sources[0]
+  await page.getByRole('button', { name: 'Показать основание 2' }).click()
+  await expect(page.getByRole('dialog').locator('mark')).toHaveText(targetPassage.text)
+  await page.getByRole('button', { name: 'Закрыть документ' }).click()
+  await page.getByRole('button', { name: 'Показать основание 1' }).click()
+  await expect(page.getByRole('dialog').locator('mark')).toHaveText(first.quote)
+  await page.getByRole('button', { name: 'Закрыть документ' }).click()
+  await page.getByRole('button', { name: 'Показать основание 2' }).click()
+  await expect(page.getByRole('dialog').locator('mark')).toHaveText(targetPassage.text)
+})

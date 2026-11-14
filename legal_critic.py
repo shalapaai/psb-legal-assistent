@@ -148,3 +148,77 @@ def review_answer(query: Query, answer: Answer, documents: Mapping[str, Document
             issues.append(CriticIssue(index + 1, 'wrong_number' if 'duration_or_unit' in codes
                                      else 'unsupported_claim', answer.claims[index].passage_ids))
     return CriticReport(True, tuple(flags), tuple(issues))
+
+
+REPAIR_RESERVE_SECONDS = 30.0
+
+
+@dataclass(frozen=True, slots=True)
+class RepairOutcome:
+    answer: Answer
+    status: str
+    before: CriticReport
+    after: CriticReport | None
+    model_calls: int
+
+    def to_dict(self) -> dict:
+        return {'status': self.status, 'answer_status': self.answer.status.value,
+                'before': self.before.to_dict(), 'after': self.after.to_dict() if self.after else None,
+                'model_calls': self.model_calls}
+
+
+def _critic_repair_messages(messages, query: Query, answer: Answer, report: CriticReport, documents, selected):
+    from legal_policy import repair_messages
+
+    result = repair_messages(messages, answer, report.supported,
+                             boundary_issues=legal_boundary_issues(answer, query, documents, selected))
+    payload = json.loads(result[1]['content'])
+    payload['critic_issues'] = [{'claim_number': i.claim_number, 'code': i.code,
+                                 'passage_ids': list(i.passage_ids)} for i in report.issues]
+    payload['critic_evidence'] = {pid: selected[pid].text for i in report.issues
+                                  for pid in i.passage_ids if pid in selected}
+    result[1]['content'] = json.dumps(payload, ensure_ascii=False, allow_nan=False)
+    return result
+
+
+def repair_after_review(query: Query, answer: Answer, documents: Mapping[str, Document],
+                        passages: Sequence[Passage], client: Completer, *, deadline: float | None = None,
+                        context_notes: Mapping | None = None, clock=None,
+                        reserve: float = REPAIR_RESERVE_SECONDS) -> RepairOutcome:
+    import time
+    from dataclasses import replace
+    from legal_generation import _without_unsupported_terms
+    from legal_policy import normalize_refusal_reason, validate_repair_status
+    from legal_render import render_answer
+    from legal_validate import validate_draft
+
+    clock = clock or time.monotonic
+    before = review_answer(query, answer, documents, passages, client, deadline=deadline,
+                           context_notes=context_notes)
+    calls = 0 if before.failure in {'invalid_input', 'technical_answer'} else 1
+    if before.passed:
+        return RepairOutcome(answer, 'not_needed', before, None, calls)
+    if not before.semantic_checked:
+        return RepairOutcome(answer, 'skipped_unavailable_review', before, None, calls)
+    if deadline is not None and deadline - clock() < reserve:
+        return RepairOutcome(answer, 'skipped_budget', before, None, calls)
+    selected = {p.passage_id: p for p in passages}
+    try:
+        messages = build_messages(query, documents, passages, context_notes)
+        calls += 1
+        completion = client.complete(_critic_repair_messages(messages, query, answer, before, documents, selected),
+                                     deadline=deadline)
+        repaired = _without_unsupported_terms(
+            normalize_refusal_reason(validate_draft(completion.text, query, documents, selected)), query)
+        validate_repair_status(answer, repaired)
+        repaired = replace(repaired, answer_text=render_answer(repaired, documents, selected))
+    except Exception:
+        return RepairOutcome(answer, 'repair_failed', before, None, calls)
+    if deadline is not None and deadline - clock() < reserve / 2:
+        return RepairOutcome(answer, 'kept_baseline_no_time_to_recheck', before, None, calls)
+    after = review_answer(query, repaired, documents, passages, client, deadline=deadline,
+                          context_notes=context_notes)
+    calls += 1
+    if after.passed:
+        return RepairOutcome(repaired, 'repaired', before, after, calls)
+    return RepairOutcome(answer, 'kept_baseline', before, after, calls)
