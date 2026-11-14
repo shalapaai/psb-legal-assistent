@@ -1,0 +1,469 @@
+{
+  "task": "D4-B1",
+  "source_commit": "ca52e70b423b784fea387d7aedb8c1a845eb71df",
+  "runtime_sha256": {
+    "legal_batch.py": "a2b31d828d4c3104ad31d59bfdb8c44f997e2c9dd41b53aefd57bf202241c809",
+    "legal_cache.py": "6d22f8402791e333160d95342ab50afe6c64506681455e4bb8054af62536c278",
+    "legal_chunks.py": "610a398213f9c2cf97634e5f39cddf862db8be4b94cf02bef7e4406aaac972e2",
+    "legal_client.py": "ed06d0a7143e944d79067336e30010155cc8f1e7a79ba2b010457debf4e95464",
+    "legal_config.py": "ae918efe85970f8695bab819b31e1aaf3f0322db18ef8ca9b0623a69ff1415d3",
+    "legal_contracts.py": "0366c6dc738006d324320da413e54e476ee31bac616eebb77fa3dd1a9d5c14d5",
+    "legal_critic.py": "942ba2927c0d14ce0fdef291accf384ea770c44db7bbcfb46b594e63578f321f",
+    "legal_embeddings.py": "4dc80babbfebf99b5d76c3b7835dcd6aa3842f6e348e503671b2f70943b0ea53",
+    "legal_engine.py": "f67f0c1451710674f5fba2b776df0ea986591cd61106b1b5727bcb3c9e955783",
+    "legal_entities.py": "baf26ea30012247f9e5262fed4a4b598af44d3a9cc205db974590eedb5ccf4db",
+    "legal_generation.py": "36486f8d233fc8a4698a4fefa8ae78540c9f43702fa3b2743affa478aedab1ad",
+    "legal_history.py": "f34e7f9b21e1d0b2bea35210387a09934c980cbc78a2fe0bfbb21cb5a587093c",
+    "legal_loader.py": "dd7b7091c819de5644d5649913e37d41a99cb5408f596c647a991417b9865501",
+    "legal_observability.py": "8824f0065bae5bfd47a102f4f2b4713ba9336f4a8d61f86f98e3d32766e47836",
+    "legal_policy.py": "ab1d69ec1eca5ca06e76d983524950d4007f4cb4d52f60064bae333d6ead1c49",
+    "legal_prose.py": "2afaddff6b49aa07dd4a43f4f2cd953cb23739ec73f0a73472557b0bfea832f7",
+    "legal_render.py": "1e21fbbd1baea432a7b9cdd2275fbabb8d7da95c7c23e89b9d36626b2108d645",
+    "legal_rerank.py": "c09e351b538237f1263502382b728a4bff40d8a1644f20812a8a1d0a6f30ea67",
+    "legal_retrieval.py": "13c8fc6ff836602773a9e35b4c6eb2b51d67e642bc8cc2630c783dcb9c464277",
+    "legal_search.py": "f06f983024aa35dd0645e994b27ef7e84ac90184db1229445ee5b3bd995ec0c9",
+    "legal_timeline.py": "144ee920343a1f04a283fd787f0c8e3a00fc14c32b55f50081944f51f3c52b94",
+    "legal_validate.py": "634915baca70a66bd2865acb80367bbd9b18882d5dfd61d5378f1773bc5a2375"
+  },
+  "dataset_sha256": {
+    "cases.jsonl": "b0ac652ca8a7d590d0927ca7bec009035b5bef06110234fab3eaf9b35af2b9fc",
+    "routing-cases.jsonl": "e4eefd7245655be01e516fe156c3088f7f7adba143bf9153ec2800cb70043523",
+    "long-context-cases.jsonl": "2a31954f300abfe8c1b489293877480981b9cb85ea8270e795dc8232b31f6ade"
+  },
+  "corpus_sha256": "8c1ae12e16ac47d0005641a3a36e6ddb5c29f0f16528360cd27289a3aeacca34",
+  "scope": "Submission path (legal_prose) law context: grounding spans in long laws, where passages are selected; company documents and short laws go to the prompt whole",
+  "hard_candidates": {
+    "long_law_documents": [
+      "законы__КоАП_ст13.11_действующая.txt",
+      "законы__НК_ст145_действующая.txt",
+      "законы__НК_ст164_действующая.txt",
+      "законы__НК_ст284_действующая.txt"
+    ],
+    "cases": 11,
+    "evidence_spans": 32,
+    "all_cases": 75
+  },
+  "parameters": {
+    "candidate_pool": 20,
+    "exact_document_number_first": true,
+    "starter_default_refused": "cohere/rerank-5-fast"
+  },
+  "oracle_upper_bound": {
+    "pool": 20,
+    "top_k_in_prompt": 10,
+    "evidence_in_pool_below_top_k": [
+      "long-context-cases.jsonl/profit-dividend",
+      "long-context-cases.jsonl/profit-shares",
+      "long-context-cases.jsonl/vat-food",
+      "long-context-cases.jsonl/vat-transport"
+    ],
+    "evidence_outside_pool": [
+      "long-context-cases.jsonl/profit-bonds",
+      "long-context-cases.jsonl/profit-dividend",
+      "long-context-cases.jsonl/profit-it",
+      "long-context-cases.jsonl/profit-shares",
+      "long-context-cases.jsonl/vat-export",
+      "long-context-cases.jsonl/vat-space",
+      "long-context-cases.jsonl/vat-transport",
+      "long-context-cases.jsonl/vat-usn"
+    ]
+  },
+  "modes": {
+    "bm25": {
+      "passed": 11,
+      "total": 11,
+      "evidence_covered": 32,
+      "evidence_total": 32,
+      "context_assembly_ms": {
+        "median": 34.754,
+        "max": 49.247
+      },
+      "rerank_calls": 0,
+      "rerank_fallbacks": 0,
+      "cases": [
+        {
+          "group": "cases.jsonl",
+          "case_id": "dev-026",
+          "evidence_total": 1,
+          "evidence_missing": [],
+          "passed": true
+        },
+        {
+          "group": "long-context-cases.jsonl",
+          "case_id": "vat-transport",
+          "evidence_total": 4,
+          "evidence_missing": [],
+          "passed": true
+        },
+        {
+          "group": "long-context-cases.jsonl",
+          "case_id": "vat-export",
+          "evidence_total": 3,
+          "evidence_missing": [],
+          "passed": true
+        },
+        {
+          "group": "long-context-cases.jsonl",
+          "case_id": "vat-space",
+          "evidence_total": 3,
+          "evidence_missing": [],
+          "passed": true
+        },
+        {
+          "group": "long-context-cases.jsonl",
+          "case_id": "vat-food",
+          "evidence_total": 3,
+          "evidence_missing": [],
+          "passed": true
+        },
+        {
+          "group": "long-context-cases.jsonl",
+          "case_id": "vat-usn",
+          "evidence_total": 3,
+          "evidence_missing": [],
+          "passed": true
+        },
+        {
+          "group": "long-context-cases.jsonl",
+          "case_id": "profit-it",
+          "evidence_total": 3,
+          "evidence_missing": [],
+          "passed": true
+        },
+        {
+          "group": "long-context-cases.jsonl",
+          "case_id": "profit-dividend",
+          "evidence_total": 4,
+          "evidence_missing": [],
+          "passed": true
+        },
+        {
+          "group": "long-context-cases.jsonl",
+          "case_id": "profit-bonds",
+          "evidence_total": 4,
+          "evidence_missing": [],
+          "passed": true
+        },
+        {
+          "group": "long-context-cases.jsonl",
+          "case_id": "profit-shares",
+          "evidence_total": 3,
+          "evidence_missing": [],
+          "passed": true
+        },
+        {
+          "group": "long-context-cases.jsonl",
+          "case_id": "missing-body",
+          "evidence_total": 1,
+          "evidence_missing": [],
+          "passed": true
+        }
+      ]
+    },
+    "starter_default_model": {
+      "passed": 11,
+      "total": 11,
+      "evidence_covered": 32,
+      "evidence_total": 32,
+      "context_assembly_ms": {
+        "median": 35.271,
+        "max": 50.325
+      },
+      "rerank_calls": 0,
+      "rerank_fallbacks": 0,
+      "cases": [
+        {
+          "group": "cases.jsonl",
+          "case_id": "dev-026",
+          "evidence_total": 1,
+          "evidence_missing": [],
+          "passed": true
+        },
+        {
+          "group": "long-context-cases.jsonl",
+          "case_id": "vat-transport",
+          "evidence_total": 4,
+          "evidence_missing": [],
+          "passed": true
+        },
+        {
+          "group": "long-context-cases.jsonl",
+          "case_id": "vat-export",
+          "evidence_total": 3,
+          "evidence_missing": [],
+          "passed": true
+        },
+        {
+          "group": "long-context-cases.jsonl",
+          "case_id": "vat-space",
+          "evidence_total": 3,
+          "evidence_missing": [],
+          "passed": true
+        },
+        {
+          "group": "long-context-cases.jsonl",
+          "case_id": "vat-food",
+          "evidence_total": 3,
+          "evidence_missing": [],
+          "passed": true
+        },
+        {
+          "group": "long-context-cases.jsonl",
+          "case_id": "vat-usn",
+          "evidence_total": 3,
+          "evidence_missing": [],
+          "passed": true
+        },
+        {
+          "group": "long-context-cases.jsonl",
+          "case_id": "profit-it",
+          "evidence_total": 3,
+          "evidence_missing": [],
+          "passed": true
+        },
+        {
+          "group": "long-context-cases.jsonl",
+          "case_id": "profit-dividend",
+          "evidence_total": 4,
+          "evidence_missing": [],
+          "passed": true
+        },
+        {
+          "group": "long-context-cases.jsonl",
+          "case_id": "profit-bonds",
+          "evidence_total": 4,
+          "evidence_missing": [],
+          "passed": true
+        },
+        {
+          "group": "long-context-cases.jsonl",
+          "case_id": "profit-shares",
+          "evidence_total": 3,
+          "evidence_missing": [],
+          "passed": true
+        },
+        {
+          "group": "long-context-cases.jsonl",
+          "case_id": "missing-body",
+          "evidence_total": 1,
+          "evidence_missing": [],
+          "passed": true
+        }
+      ]
+    },
+    "rerank_unavailable": {
+      "passed": 11,
+      "total": 11,
+      "evidence_covered": 32,
+      "evidence_total": 32,
+      "context_assembly_ms": {
+        "median": 35.346,
+        "max": 47.708
+      },
+      "rerank_calls": 0,
+      "rerank_fallbacks": 31,
+      "cases": [
+        {
+          "group": "cases.jsonl",
+          "case_id": "dev-026",
+          "evidence_total": 1,
+          "evidence_missing": [],
+          "passed": true
+        },
+        {
+          "group": "long-context-cases.jsonl",
+          "case_id": "vat-transport",
+          "evidence_total": 4,
+          "evidence_missing": [],
+          "passed": true
+        },
+        {
+          "group": "long-context-cases.jsonl",
+          "case_id": "vat-export",
+          "evidence_total": 3,
+          "evidence_missing": [],
+          "passed": true
+        },
+        {
+          "group": "long-context-cases.jsonl",
+          "case_id": "vat-space",
+          "evidence_total": 3,
+          "evidence_missing": [],
+          "passed": true
+        },
+        {
+          "group": "long-context-cases.jsonl",
+          "case_id": "vat-food",
+          "evidence_total": 3,
+          "evidence_missing": [],
+          "passed": true
+        },
+        {
+          "group": "long-context-cases.jsonl",
+          "case_id": "vat-usn",
+          "evidence_total": 3,
+          "evidence_missing": [],
+          "passed": true
+        },
+        {
+          "group": "long-context-cases.jsonl",
+          "case_id": "profit-it",
+          "evidence_total": 3,
+          "evidence_missing": [],
+          "passed": true
+        },
+        {
+          "group": "long-context-cases.jsonl",
+          "case_id": "profit-dividend",
+          "evidence_total": 4,
+          "evidence_missing": [],
+          "passed": true
+        },
+        {
+          "group": "long-context-cases.jsonl",
+          "case_id": "profit-bonds",
+          "evidence_total": 4,
+          "evidence_missing": [],
+          "passed": true
+        },
+        {
+          "group": "long-context-cases.jsonl",
+          "case_id": "profit-shares",
+          "evidence_total": 3,
+          "evidence_missing": [],
+          "passed": true
+        },
+        {
+          "group": "long-context-cases.jsonl",
+          "case_id": "missing-body",
+          "evidence_total": 1,
+          "evidence_missing": [],
+          "passed": true
+        }
+      ]
+    },
+    "rerank_synthetic_reversed": {
+      "passed": 8,
+      "total": 11,
+      "evidence_covered": 29,
+      "evidence_total": 32,
+      "context_assembly_ms": {
+        "median": 45.387,
+        "max": 67.201
+      },
+      "rerank_calls": 31,
+      "rerank_fallbacks": 0,
+      "cases": [
+        {
+          "group": "cases.jsonl",
+          "case_id": "dev-026",
+          "evidence_total": 1,
+          "evidence_missing": [
+            0
+          ],
+          "passed": false
+        },
+        {
+          "group": "long-context-cases.jsonl",
+          "case_id": "vat-transport",
+          "evidence_total": 4,
+          "evidence_missing": [],
+          "passed": true
+        },
+        {
+          "group": "long-context-cases.jsonl",
+          "case_id": "vat-export",
+          "evidence_total": 3,
+          "evidence_missing": [],
+          "passed": true
+        },
+        {
+          "group": "long-context-cases.jsonl",
+          "case_id": "vat-space",
+          "evidence_total": 3,
+          "evidence_missing": [
+            2
+          ],
+          "passed": false
+        },
+        {
+          "group": "long-context-cases.jsonl",
+          "case_id": "vat-food",
+          "evidence_total": 3,
+          "evidence_missing": [],
+          "passed": true
+        },
+        {
+          "group": "long-context-cases.jsonl",
+          "case_id": "vat-usn",
+          "evidence_total": 3,
+          "evidence_missing": [],
+          "passed": true
+        },
+        {
+          "group": "long-context-cases.jsonl",
+          "case_id": "profit-it",
+          "evidence_total": 3,
+          "evidence_missing": [],
+          "passed": true
+        },
+        {
+          "group": "long-context-cases.jsonl",
+          "case_id": "profit-dividend",
+          "evidence_total": 4,
+          "evidence_missing": [],
+          "passed": true
+        },
+        {
+          "group": "long-context-cases.jsonl",
+          "case_id": "profit-bonds",
+          "evidence_total": 4,
+          "evidence_missing": [],
+          "passed": true
+        },
+        {
+          "group": "long-context-cases.jsonl",
+          "case_id": "profit-shares",
+          "evidence_total": 3,
+          "evidence_missing": [],
+          "passed": true
+        },
+        {
+          "group": "long-context-cases.jsonl",
+          "case_id": "missing-body",
+          "evidence_total": 1,
+          "evidence_missing": [
+            0
+          ],
+          "passed": false
+        }
+      ],
+      "semantic_quality_evaluated": false
+    }
+  },
+  "live": {
+    "status": "blocked_missing_or_invalid_proxy_configuration",
+    "request_attempted": false,
+    "live_verified": false
+  },
+  "legal_quality_evaluated": false,
+  "platform_submission_made": false,
+  "comparisons": {
+    "starter_default_model": {
+      "regressed_cases": [],
+      "improved_cases": []
+    },
+    "rerank_unavailable": {
+      "regressed_cases": [],
+      "improved_cases": []
+    },
+    "rerank_synthetic_reversed": {
+      "regressed_cases": [
+        "cases.jsonl/dev-026",
+        "long-context-cases.jsonl/vat-space",
+        "long-context-cases.jsonl/missing-body"
+      ],
+      "improved_cases": []
+    }
+  }
+}

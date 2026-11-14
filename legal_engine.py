@@ -63,7 +63,7 @@ class RetrievalEngine:
 
     def __init__(self, documents: Sequence[Document], passages: Sequence[Passage],
                  client: Completer | None = None, *, top_k: int = 4, embedding_client=None, embedding_deadline=None,
-                 embedding_mode: str = 'vector', cache=None):
+                 embedding_mode: str = 'vector', cache=None, reranker=None):
         from legal_cache import EvidenceCache
         from legal_search import EmbeddingSearchIndex, HybridSearchIndex, SearchIndex, tokenize
         from legal_timeline import build_timeline
@@ -81,6 +81,13 @@ class RetrievalEngine:
         laws = [d for d in documents if d.kind is DocumentKind.LAW]
         self._law_index = SearchIndex(laws, [p for p in passages
                                             if p.document_id in {d.document_id for d in laws}])
+        self._reranked = False
+        if reranker is not None:
+            from legal_rerank import RerankedSearch
+
+            self._index = RerankedSearch(self._index, reranker)
+            self._law_index = RerankedSearch(self._law_index, reranker)
+            self._reranked = self._index.enabled
         company_terms = set().union(*(set(tokenize(d.text)) for d in documents
                                       if d.kind is DocumentKind.COMPANY))
         self._law_topics = set().union(*(set(tokenize(d.title)) for d in laws)) - company_terms
@@ -108,7 +115,7 @@ class RetrievalEngine:
         """Memoize only deterministic BM25 context, never a model result/fallback."""
         from legal_cache import model_scope, request_key
 
-        if self._embedding_search:
+        if self._embedding_search or self._reranked:
             return self._retrieve(query, deadline=deadline)
         key = request_key(self._index.cache_namespace, query, models=model_scope(self._client),
                           options={'top_k': self._top_k, 'retrieval': 'related-structural-v1'})
@@ -148,7 +155,8 @@ class RetrievalEngine:
         effective = replace(query, document_ids=scoped_ids) if identity.status == 'exact' else query
         search_text = retrieval_text(query)
         limit = self._passage_count if effective.document_ids else self._top_k
-        hits = (self._index.search(search_text, top_k=limit, deadline=deadline) if self._embedding_search
+        hits = (self._index.search(search_text, top_k=limit, deadline=deadline)
+                if self._embedding_search or self._reranked
                 else self._index.search(search_text, top_k=limit))
         if effective.document_ids:
             hits = tuple(hit for hit in hits if hit.document_id in effective.document_ids)[:self._top_k]
