@@ -1,0 +1,4 @@
+interface:
+  display_name: "ПСБ: практика Python"
+  short_description: "Совместимый Python-код и поставка ядра ПСБ"
+  default_prompt: "Используй $python-best-practices, чтобы реализовать локальное изменение Python-ядра ПСБ и проверить совместимость."

@@ -1,0 +1,23 @@
+[agents.architect]
+description = "Анализирует архитектуру, зависимости и контракты при изменении границ компонентов."
+config_file = "agents/architect.toml"
+
+[agents.battle_test]
+description = "Выполняет воспроизводимые прогоны, проверяет CSV, API, дедлайны и изоляцию истории."
+config_file = "agents/battle_test.toml"
+
+[agents.llm_judge]
+description = "Имитирует LLM-судью хакатона, проверяет основания и рассчитывает предварительный score без редактирования кода."
+config_file = "agents/llm_judge.toml"
+
+[agents.quality_recovery]
+description = "Анализирует ошибки и эксперименты, выбирает одну проверяемую гипотезу и передаёт реализацию исполнителю."
+config_file = "agents/quality_recovery.toml"
+
+[agents.reviewer]
+description = "Независимо проверяет diff, ошибки, регрессии и сохранность работы коллег; возвращает доказательные замечания."
+config_file = "agents/reviewer.toml"
+
+[agents.vibecoder]
+description = "Реализует согласованную задачу в назначенных файлах и проверяет затронутое поведение."
+config_file = "agents/vibecoder.toml"

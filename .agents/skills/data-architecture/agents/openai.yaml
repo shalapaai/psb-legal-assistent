@@ -1,0 +1,4 @@
+interface:
+  display_name: "Data Architecture"
+  short_description: "Идентичность, версии и жизненный цикл данных PSB"
+  default_prompt: "Используй $data-architecture, чтобы спроектировать изменение данных PSB и правила инвалидации."

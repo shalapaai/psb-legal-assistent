@@ -1,0 +1,4 @@
+interface:
+  display_name: "ПСБ: интеграция LLM"
+  short_description: "Прокси LLM, повторы и общий deadline ПСБ"
+  default_prompt: "Используй $llm-integration, чтобы изменить интеграцию прокси ПСБ и проверить протокол, повторы и deadline."

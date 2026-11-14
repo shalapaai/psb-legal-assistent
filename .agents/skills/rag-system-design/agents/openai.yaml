@@ -1,0 +1,4 @@
+interface:
+  display_name: "RAG System Design"
+  short_description: "Поток RAG, контекст и метрики качества PSB"
+  default_prompt: "Используй $rag-system-design, чтобы спроектировать изменение потока RAG PSB и критерии его сравнения."

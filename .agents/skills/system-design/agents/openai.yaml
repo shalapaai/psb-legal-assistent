@@ -1,0 +1,4 @@
+interface:
+  display_name: "System Design"
+  short_description: "Процессы, бюджеты и доставка приложения PSB"
+  default_prompt: "Используй $system-design, чтобы оценить эксплуатационное изменение PSB, бюджеты и поведение отказов."

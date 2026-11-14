@@ -1,0 +1,4 @@
+interface:
+  display_name: "PSB Python Code Review"
+  short_description: "Независимый review Python-кода и регрессий PSB"
+  default_prompt: "Примени $python-code-review к текущему Python-diff PSB и верни только доказательные замечания."

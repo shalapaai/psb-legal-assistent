@@ -1,0 +1,4 @@
+interface:
+  display_name: "Architecture Review"
+  short_description: "Независимая проверка архитектурных границ PSB"
+  default_prompt: "Используй $architecture-review, чтобы независимо проверить архитектурное изменение PSB по коду и контрактам."

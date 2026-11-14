@@ -1,0 +1,4 @@
+interface:
+  display_name: "Python Software Architecture"
+  short_description: "Границы Python-модулей и контрактов PSB"
+  default_prompt: "Используй $python-software-architecture, чтобы спроектировать совместимое изменение границ Python-ядра PSB."

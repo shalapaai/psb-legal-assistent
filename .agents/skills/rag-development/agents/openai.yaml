@@ -1,0 +1,4 @@
+interface:
+  display_name: "ПСБ: разработка RAG"
+  short_description: "Поиск, контекст и проверка ответов ПСБ"
+  default_prompt: "Используй $rag-development, чтобы исправить потерю условий в RAG-пути ПСБ и проверить регрессии."

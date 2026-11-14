@@ -1,0 +1,4 @@
+interface:
+  display_name: "ПСБ: векторный поиск"
+  short_description: "Опциональный vector/hybrid поиск против BM25"
+  default_prompt: "Используй $vector-search, чтобы подготовить векторный эксперимент ПСБ и сравнить его с BM25."

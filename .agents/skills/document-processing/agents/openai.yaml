@@ -1,0 +1,4 @@
+interface:
+  display_name: "ПСБ: обработка корпуса"
+  short_description: "ZIP/TXT, точные фрагменты и метаданные ПСБ"
+  default_prompt: "Используй $document-processing, чтобы изменить разбиение корпуса ПСБ с сохранением оригиналов и смещений."
