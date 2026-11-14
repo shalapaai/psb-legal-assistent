@@ -150,7 +150,7 @@ class ProseEngine:
     """Answer one query with full company context plus retrieved laws."""
 
     def __init__(self, documents: Sequence[Document], passages: Sequence[Passage], client, *,
-                 retrieval=None, today: date | None = None, max_tokens: int = 1024,
+                 retrieval=None, today: date | None = None, max_tokens: int = 1024, reranker=None,
                  clock=time.monotonic):
         from legal_search import SearchIndex
 
@@ -162,6 +162,10 @@ class ProseEngine:
         company_ids = {d.document_id for d in self._company}
         self._law_index = SearchIndex(laws, [p for p in passages if p.document_id in law_ids]) \
             if laws else None
+        if reranker is not None and self._law_index is not None:
+            from legal_rerank import RerankedSearch
+
+            self._law_index = RerankedSearch(self._law_index, reranker)
         self._company_index = SearchIndex(self._company, [p for p in passages if p.document_id in company_ids]) \
             if self._company else None
         self._client = client
