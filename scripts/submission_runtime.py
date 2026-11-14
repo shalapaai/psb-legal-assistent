@@ -24,27 +24,16 @@ else:
 
 
 class SyntheticProxy(BaseHTTPRequestHandler):
-    """Return original context text, not a legal oracle or a live model."""
+    """Local synthetic provider for prose and structured batch modes."""
 
     def do_POST(self):
         if self.path != '/v1/chat/completions':
             self.send_error(404)
             return
         request = json.loads(self.rfile.read(int(self.headers['Content-Length'])))
-        payload = json.loads(request['messages'][1]['content'])
+        response = synthetic_reply(request['messages'])
         self.server.calls += 1
-        if 'claims' in payload:
-            draft = {'supported': [True] * len(payload['claims'])}
-        elif payload['context']:
-            passage = min(payload['context'], key=lambda item: len(item['text']))
-            draft = {'status': 'answered', 'claims': [{'text': passage['text'],
-                     'passage_ids': [passage['passage_id']]}], 'missing_information': [],
-                     'clarification_question': None, 'reason': None}
-        else:
-            draft = {'status': 'insufficient_evidence', 'claims': [],
-                     'missing_information': ['Нет подходящего фрагмента.'],
-                     'clarification_question': None, 'reason': None}
-        body = json.dumps({'choices': [{'message': {'content': json.dumps(draft)},
+        body = json.dumps({'choices': [{'message': {'content': response},
                                        'finish_reason': 'stop'}]}).encode()
         self.send_response(200)
         self.send_header('Content-Type', 'application/json')
@@ -54,6 +43,27 @@ class SyntheticProxy(BaseHTTPRequestHandler):
 
     def log_message(self, *args):
         pass
+
+
+def synthetic_reply(messages):
+    content = messages[1]['content']
+    if content.startswith('Перечень всех документов базы знаний:'):
+        if 'ДОКУМЕНТЫ КОМПАНИИ' not in content or 'ВОПРОС\n' not in content:
+            raise ValueError('Incomplete prose prompt')
+        return 'Ответ зависит от условий документов компании и обстоятельств вопроса.'
+    payload = json.loads(content)
+    if 'claims' in payload:
+        draft = {'supported': [True] * len(payload['claims'])}
+    elif payload['context']:
+        passage = min(payload['context'], key=lambda item: len(item['text']))
+        draft = {'status': 'answered', 'claims': [{'text': passage['text'],
+                 'passage_ids': [passage['passage_id']]}], 'missing_information': [],
+                 'clarification_question': None, 'reason': None}
+    else:
+        draft = {'status': 'insufficient_evidence', 'claims': [],
+                 'missing_information': ['Нет подходящего фрагмента.'],
+                 'clarification_question': None, 'reason': None}
+    return json.dumps(draft)
 
 
 def validate_csv(path: Path, ids: list[str]) -> dict:
