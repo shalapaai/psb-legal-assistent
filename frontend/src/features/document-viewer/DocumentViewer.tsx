@@ -1,9 +1,15 @@
-import { useEffect, useId, useLayoutEffect, useMemo, useRef, useState } from 'react'
+import { Fragment, useEffect, useId, useLayoutEffect, useMemo, useRef, useState } from 'react'
 import type { Document, Passage } from '../../shared/contracts'
 import { resolveSource, type SourceReference } from '../sources/resolveSource'
 import { SourceApplicability, SourceDates, sourceApplicabilitySummary } from '../sources/SourceApplicability'
 import type { ContextState } from '../sources/useSourceContext'
+import { documentPieces, quoteContext, type ContextKind } from './quoteContext'
 import './document-viewer.css'
+
+const legendLabels: Record<ContextKind | 'selected', string> = {
+  selected: 'Основание', parent: 'Родительский пункт',
+  condition: 'Условия и исключения', editorial: 'Редакционные пометки',
+}
 
 export function DocumentViewer({ source, documents, passages, state, close }: {
   source: SourceReference
@@ -21,6 +27,28 @@ export function DocumentViewer({ source, documents, passages, state, close }: {
   const id = useId()
   const result = useMemo(() => resolveSource(source, documents, passages), [source, documents, passages])
   const [metadataOpen, setMetadataOpen] = useState(() => !mobile)
+  const pieces = useMemo(() => {
+    if (result.status !== 'ready') return []
+    const start = Array.from(result.before).length
+    const end = start + Array.from(result.selected).length
+    return documentPieces(result.document.text, start, end, quoteContext(result.document, start, end))
+  }, [result])
+  const counts = useMemo(() => {
+    const value: Record<ContextKind, number> = { parent: 0, condition: 0, editorial: 0 }
+    for (const piece of pieces) if (piece.kind in value) value[piece.kind as ContextKind]++
+    return value
+  }, [pieces])
+  const jump = (kind: ContextKind | 'selected') => {
+    const container = scroll.current, anchor = mark.current
+    if (!container) return
+    const elements = kind === 'selected' ? [anchor].filter(Boolean) as HTMLElement[]
+      : Array.from(container.querySelectorAll<HTMLElement>(`[data-context="${kind}"]`))
+    const origin = anchor?.offsetTop ?? 0
+    const target = elements.sort((a, b) => Math.abs(a.offsetTop - origin) - Math.abs(b.offsetTop - origin))[0]
+    if (!target) return
+    container.scrollTop += target.getBoundingClientRect().top - container.getBoundingClientRect().top
+      - container.clientHeight / 3
+  }
 
   useEffect(() => {
     const media = window.matchMedia('(max-width: 1179px)')
@@ -101,8 +129,19 @@ export function DocumentViewer({ source, documents, passages, state, close }: {
         </div>
       </details>
       <div className="document-selection"><span aria-hidden="true">⌖</span><span className="document-selected-locator">Выбрано: {result.passage.locator ?? 'Подтверждающий фрагмент'}</span></div>
+      {(counts.parent + counts.condition + counts.editorial) > 0 &&
+        <div className="document-legend" role="group" aria-label="Контекст основания в тексте">
+          {(['selected', 'parent', 'condition', 'editorial'] as const)
+            .filter(kind => kind === 'selected' || counts[kind] > 0)
+            .map(kind => <button type="button" key={kind} className={`legend-item legend-${kind}`}
+              onClick={() => jump(kind)}>{legendLabels[kind]}{kind === 'condition' || kind === 'editorial'
+                ? ` · ${counts[kind]}` : ''}</button>)}
+        </div>}
       <div className="document-scroll" ref={scroll} tabIndex={0} aria-label="Полный текст документа">
-        <pre className="document-text">{result.before}<mark ref={mark}>{result.selected}</mark>{result.after}</pre>
+        <pre className="document-text">{pieces.map((piece, index) => piece.kind === 'selected'
+          ? <mark key={index} ref={mark}>{piece.text}</mark>
+          : piece.kind === 'plain' ? <Fragment key={index}>{piece.text}</Fragment>
+          : <span key={index} className={`context-${piece.kind}`} data-context={piece.kind}>{piece.text}</span>)}</pre>
       </div>
       <footer className="document-footer">Полный исходный текст · TXT<span>Выделено основание ответа</span></footer>
     </> : <div className="document-error" role="alert"><span aria-hidden="true">ⓘ</span><p>{result.message}</p>

@@ -243,16 +243,16 @@ def _event_role(prefix: str, suffix: str) -> str:
     prefix = re.split(r'(?<!\bг)\.\s+|[!?;]\s*|\n', prefix, flags=re.I)[-1]
     if re.search(r'\bне\s*$|\bне\s+(?:был[ао]?\s+)?подписан\w*\s*$', prefix, re.I):
         return 'negated_date'
-    markers = list(re.finditer(r'спецификац\w*|достав\w*|поставк\w*|выпущ\w*|выпуск\w*|эмисси\w*|соглас\w*|одобр\w*',
+    markers = list(re.finditer(r'спецификац\w*|достав\w*|поставк\w*|поставлен\w*|выпущ\w*|выпуск\w*|эмисси\w*|соглас\w*|одобр\w*',
                               prefix[-90:], re.I))
     if not markers:
-        markers = list(re.finditer(r'спецификац\w*|достав\w*|поставк\w*|выпущ\w*|выпуск\w*|эмисси\w*|соглас\w*|одобр\w*',
+        markers = list(re.finditer(r'спецификац\w*|достав\w*|поставк\w*|поставлен\w*|выпущ\w*|выпуск\w*|эмисси\w*|соглас\w*|одобр\w*',
                                   re.split(r'[,;?!]', suffix[:45])[0], re.I))[:1]
     if markers:
         value = markers[-1][0].casefold()
         if value.startswith('спецификац'):
             return 'specification'
-        if value.startswith(('достав', 'поставк')):
+        if value.startswith(('достав', 'поставк', 'поставлен')):
             return 'delivery'
         return 'issue' if value.startswith(('выпущ', 'выпуск', 'эмисси')) else 'event'
     if re.search(r'(?:редакци\w*|закон\w*|письм\w*)[^\n]{0,35}\bот\s*$', prefix, re.I):
@@ -419,3 +419,198 @@ def temporal_context(query: Query, documents: tuple[Document, ...]) -> dict:
                          for ids in families.values() if len(ids) == 1)
     return {'periods': [p.to_dict() for p in periods], 'date_uncertainties': list(errors),
             'document_states': states, 'preferred_company_editions': preferred}
+
+
+@dataclass(frozen=True, slots=True)
+class LawAmendment(Contract):
+    unit: str
+    effective: date
+    applies_from: date | None
+    start: int
+    provision_start: int
+
+
+_AMENDMENT = re.compile(
+    r"(?P<unit>(?:Стать[яи]|Част[ьи]|Пункт|Подпункт|Абзац|Примечание)\b[^\n]{0,40}?)\s+"
+    r"(?:изменен[аоы]?|дополнен[аоы]?|введен[аоы]?|утратил[аио]?\s+силу)\s+с\s+"
+    + _VALUE + r"\s*г\.", re.I)
+_RETROACTIVE = re.compile(r"распространя\w+ на правоотношения,?\s+возникшие\s+с\s+" + _VALUE, re.I)
+_LAW_COMMENT = re.compile(
+    r"(?:ГАРАНТ:|См\.|О\s+конституционно|Информация об изменениях|Действие\s+положений|"
+    r"Федеральн\w*\s+закон\w*\b.*(?:внесен|вступающ|изложен|дополнен))", re.I)
+
+
+def law_amendments(document: Document) -> tuple[LawAmendment, ...]:
+    if document.kind is not DocumentKind.LAW:
+        return ()
+    result, block = [], []
+    for line in re.finditer(r"[^\r\n]+", _matching_text(document.text)):
+        value = line[0].strip()
+        if not value:
+            continue
+        note = _AMENDMENT.match(value)
+        if note:
+            effective = _parse_date(note["date"])
+            if effective:
+                block.append([note["unit"].strip(), effective, None, line.start()])
+            continue
+        retroactive = _RETROACTIVE.search(value)
+        if retroactive and block:
+            block[-1][2] = _parse_date(retroactive["date"])
+            continue
+        if _LAW_COMMENT.match(value):
+            continue
+        result.extend(LawAmendment(unit, effective, since, start, line.start())
+                      for unit, effective, since, start in block)
+        block = []
+    return tuple(result)
+
+
+def _event_bounds(periods: tuple[EventPeriod, ...], today: date) -> list[tuple[date | None, date | None, str]]:
+    events = [p for p in periods if p.role in {'event', 'specification', 'delivery'}]
+    if not events:
+        return [(today, today, 'сегодня (' + f'{today:%d.%m.%Y}' + ')')]
+    return [_period_bounds(p) + (_period_text(p),) for p in events]
+
+
+def _period_text(period: EventPeriod) -> str:
+    if period.precision == 'day':
+        value = f'{period.first_day:%d.%m.%Y}'
+    elif period.precision == 'month':
+        value = f'{_MONTH_FORMS[period.first_day.month - 1][0]} {period.first_day.year}'
+    elif period.precision == 'year_range':
+        value = f'{period.first_day.year}–{period.last_day.year} годы'
+    else:
+        value = f'{period.first_day.year} год'
+    prefix = {'after': 'после ', 'on_or_after': 'с ', 'before': 'до ',
+              'on_or_before': 'не позднее '}.get(period.relation, '')
+    return prefix + value
+
+
+def _unit_extent(document: Document, provision_start: int, sections) -> tuple[int, int, str | None]:
+    for section in sections:
+        if section.start == provision_start:
+            parent = sections[section.parent] if section.parent is not None else None
+            owner = parent.number if section.level == 2 and parent and parent.level == 1 else None
+            return section.start, section.end, owner
+    end = document.text.find('\n', provision_start)
+    return provision_start, len(document.text) if end < 0 else end, None
+
+
+def law_change_notes(document: Document, passages, periods: tuple[EventPeriod, ...], *,
+                     today: date, whole_document: bool = False, limit: int = 6) -> list[str]:
+    from legal_chunks import law_sections
+
+    snapshot = document.snapshot_date
+    amendments = law_amendments(document)
+    if snapshot is None or not amendments:
+        return []
+    sections = law_sections(document)
+    units: dict[int, list[LawAmendment]] = {}
+    for amendment in amendments:
+        units.setdefault(amendment.provision_start, []).append(amendment)
+    bounds = _event_bounds(periods, today)
+    notes = []
+    for provision_start, group in units.items():
+        start, end, owner = _unit_extent(document, provision_start, sections)
+        if not whole_document and not any(p.start < end and p.end > start for p in passages):
+            continue
+        past = sorted((a for a in group if a.effective <= snapshot), key=lambda a: a.effective)
+        future = sorted(a.effective for a in group if a.effective > snapshot)
+        since = (past[-1].applies_from or past[-1].effective) if past else None
+        change = future[0] if future else None
+        label = group[0].unit[0].lower() + group[0].unit[1:] + (f' п. {owner}' if owner else '')
+        for first, last, period in bounds:
+            if change and (last is None or last >= change):
+                notes.append(f'{label}: изменения вступают в силу с {change:%d.%m.%Y}, их текста в базе '
+                             f'нет; текст в базе действует до {change:%d.%m.%Y} — для события '
+                             f'{period} ответить по новой редакции нельзя')
+            elif change and change > today and last >= snapshot:
+                notes.append(f'{label}: изменения с {change:%d.%m.%Y} ещё не вступили в силу — '
+                             f'на {period} применяется текст из базы')
+            if since and (first is None or first < since):
+                notes.append(f'{label}: в базе редакция, действующая с {since:%d.%m.%Y}; редакции, '
+                             f'действовавшей на {period}, в базе нет — по памяти её не восстанавливать')
+    notes = list(dict.fromkeys(notes))
+    if len(notes) > limit:
+        notes = notes[:limit] + ['другие положения с такими же пометками — по тем же правилам']
+    return notes
+
+
+def _edition_text(document: Document) -> str:
+    return (document.version_label or 'без обозначения редакции').replace('Редакция', 'редакция')
+
+
+def _family_label(editions: list[Document], names) -> str:
+    import os
+
+    labels = [names[d.document_id] for d in editions]
+    common = os.path.commonprefix(labels) if len(labels) > 1 else labels[0]
+    common = re.sub(r'\s+(?:ред(?:акция)?\.?)?\s*\S*$', '', common) if len(labels) > 1 else common
+    return common.strip() or labels[0]
+
+
+def company_date_notes(periods: tuple[EventPeriod, ...], documents, relations, names) -> list[str]:
+    notes = []
+    events = [(i, p) for i, p in enumerate(periods) if p.role == 'event']
+    families: dict[str, list[Document]] = {}
+    for document in documents:
+        family = _regulation_name(document)
+        if family:
+            families.setdefault(family, []).append(document)
+    for editions in families.values():
+        editions.sort(key=lambda d: d.valid_from or d.valid_to or date.min)
+        for _, period in events:
+            states = {d.document_id: _period_state(d, period) for d in editions}
+            applies = [d for d in editions if states[d.document_id] == 'candidate_subject_to_conditions']
+            ranges = '; '.join(_edition_text(d) + ' ' + ' и '.join(
+                ([f'действует с {d.valid_from:%d.%m.%Y}'] if d.valid_from else [])
+                + ([f'утратила силу с {d.valid_to:%d.%m.%Y}'] if d.valid_to else [])) for d in editions)
+            if len(applies) == 1:
+                verdict = 'применяется ' + _edition_text(applies[0])
+            elif any(s == 'period_crosses_change' for s in states.values()):
+                verdict = 'период захватывает смену редакций — ответь для каждой редакции отдельно'
+            else:
+                continue
+            notes.append(f'{_family_label(editions, names)}: на {_period_text(period)} {verdict} '
+                         f'({ranges})')
+    supplements = {link.source_document_id for link in relations if link.kind == 'supplements'}
+    for document in documents:
+        if document.document_id in supplements and document.valid_from:
+            for _, period in events:
+                state = _period_state(document, period)
+                if state == 'not_yet_effective':
+                    verdict = 'к событию не применяется'
+                elif state == 'candidate_subject_to_conditions':
+                    verdict = 'к событию применяется при выполнении его условий'
+                elif state == 'period_crosses_change':
+                    verdict = 'период захватывает дату начала требования — ответь для обоих случаев'
+                else:
+                    continue
+                notes.append(f'{names[document.document_id]}: требование действует с '
+                             f'{document.valid_from:%d.%m.%Y}; на {_period_text(period)} {verdict}')
+    amended = {link.source_document_id: link for link in relations if link.kind == 'amends'}
+    for document in documents:
+        condition = _specification_condition(document, periods)
+        if condition is None:
+            continue
+        boundary = date.fromisoformat(condition['boundary'])
+        rule = ('«после» — сама граничная дата не включается' if condition['operator'] == 'gt'
+                else '«с» — граничная дата включается')
+        link = amended.get(document.document_id)
+        target = f' ({link.locator} в новой редакции)' if link and link.locator else ''
+        for item in condition['period_states']:
+            period = periods[item['period_index']]
+            verdict = {'met': 'условие выполнено, применяется новая редакция' + target,
+                       'not_met': 'условие не выполнено, применяется прежняя редакция договора',
+                       'needs_precise_date': 'по этой точности даты условие не определить — '
+                                             'ответь для обоих случаев'}[item['state']]
+            notes.append(f'{names[document.document_id]}: условие о спецификациях, подписанных '
+                         f'{"после" if condition["operator"] == "gt" else "с"} '
+                         f'{boundary:%d.%m.%Y} ({rule}); спецификация {_period_text(period)} — {verdict}')
+        if not condition['period_states'] and any(p.role == 'delivery' for p in periods):
+            delivery = next(p for p in periods if p.role == 'delivery')
+            notes.append(f'{names[document.document_id]}: условие зависит от даты подписания '
+                         f'спецификации, а не от даты поставки ({_period_text(delivery)}); '
+                         f'даты спецификации в вопросе нет')
+    return notes
