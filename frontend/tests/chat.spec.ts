@@ -123,3 +123,17 @@ test('user text is rendered literally and clarification keeps same dialog', asyn
   await page.getByRole('textbox').press('Enter')
   await expect(page.locator('.user-message')).toHaveCount(2)
 })
+
+test('answer is copied with its sources and the result is announced', async ({ page, context }) => {
+  await context.grantPermissions(['clipboard-read', 'clipboard-write'])
+  await page.goto('/')
+  await page.locator('.example-question').click()
+  await page.getByRole('button', { name: 'Отправить вопрос', exact: true }).click()
+  await page.getByRole('button', { name: 'Копировать ответ с основаниями' }).click()
+  await expect(page.getByRole('status').filter({ hasText: 'Скопировано' })).toBeVisible()
+  const text = (await page.evaluate(() => navigator.clipboard.readText())).replaceAll('\r\n', '\n')
+  expect(text).toContain('Основания:\n[1] ')
+  expect(text).toContain('п. 3.2')
+  expect(text).not.toContain('passage')
+  expect(text).not.toContain('Сохранённый черновик')
+})
