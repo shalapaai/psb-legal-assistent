@@ -154,7 +154,7 @@ def _prose_claims(text: str) -> list[str]:
     boundaries = []
     for match in re.finditer(r'[;!?]\s+|\.\s+|\n+|,\s+(?=(?:рост|пени|неустойк|штраф)\b)', text):
         if match[0].startswith('.') and re.search(
-                r'(?:\b(?:п|пп|ст|ч|ред|г|ул|д|руб|млн)|\d)\.$', text[:match.start() + 1], re.I):
+                r'(?:\b(?:п|пп|ст|ч|ред|г|ул|стр|д|руб|млн)|\d)\.$', text[:match.start() + 1], re.I):
             continue
         boundaries.append(match.end())
     claims, start = [], 0
@@ -173,7 +173,7 @@ def _refuted_number(claim: str, match: re.Match, query: Query) -> bool:
     before, after = claim[:match.start()], claim[match.end():]
     before = re.split(r'[,;:]', before)[-1]
     return bool(re.search(r'\b(?:а\s+не|вместо|не)\s*$', before, re.I)
-                or re.search(r'\b(?:не\s+подтвержд\w*|не\s+предусмотр\w*|нет)\b', after, re.I)
+                or re.search(r'\b(?:не\s+подтвержд\w*|не\s+предусмотр\w*|не\s+указ\w*|нет)\b', after, re.I)
                 or re.search(r'\bне\s+подтвержд\w*\b', before, re.I)
                 or re.search(r'\bнет\s+документ\w*\b', before, re.I))
 
@@ -235,6 +235,8 @@ def _money_support(claim: str, question: str, documents: list[Document],
     is_penalty = bool(_PENALTY.search(claim) or re.match(
         r'\s*(?:Итого\s*[:—-]?\s*|К взысканию\s*[:—-]?\s*)?\d[\d   .,]*\s*руб', claim, re.I))
     allowed = set()
+    cap_amount = ((base * cap / Decimal(100)).quantize(Decimal('.01'), rounding=ROUND_HALF_UP)
+                  if cap is not None else None)
     bad = bool(re.search(r'[−-]\s*\d+(?:[.,]\d+)?\s*(?:%|(?:календарных\s+)?дн)', claim, re.I))
     for index, amount in enumerate(money):
         value = Decimal(_normalize_number(amount[1]).replace('−', '-'))
@@ -252,8 +254,16 @@ def _money_support(claim: str, question: str, documents: list[Document],
                             or index == 0 and (re.match(r'\s*(?:Итого\s*[:—-]?\s*)?$', role_prefix, re.I)
                                                or re.search(r'[×*]', role_prefix)))
         negative = bool(re.search(r'[−-]\s*$', role_prefix))
+        cap_role = bool(cap_amount is not None and re.search(
+            r'\b(?:предел\w*|огранич\w*|не\s+более)\b[^.;()]{0,55}'
+            r'\d+(?:[.,]\d+)?\s*%[^.;()]{0,30}\(\s*$',
+            claim[max(0, amount.start() - 100):amount.start()], re.I))
+        calculation_operand = bool(re.search(r'[×*]\s*$', role_prefix)
+                                   and value in {base, rate})
         valid = not negative and (value == base and base_role
                  or penalty_role and value == final and not base_role
+                 or cap_role and value == cap_amount and not base_role
+                 or calculation_operand
                  or penalty_role and value == raw and intermediate and not base_role)
         if valid:
             allowed.add(_normalize_number(amount[1]))
@@ -463,11 +473,36 @@ class ProseEngine:
                     if (int(period[1]), 'day', '') in _durations(query.question):
                         calculation_periods.append(period)
                         known.add(period[1])
+                for period in re.finditer(r'[×*]\s*(\d+)\s+(?:календарных\s+)?дн(?:ей|я)\b', claim, re.I):
+                    if (int(period[1]), 'day', '') in _durations(query.question):
+                        calculation_periods.append(period)
+                        known.add(period[1])
             missing = ['денежный расчёт'] if money_problem else []
+            query_numbers = _numbers(query.question)
             for match in _NUMBER.finditer(claim):
                 value = _normalize_number(match[0])
                 if value in known or _refuted_number(claim, match, query):
                     continue
+                if value in query_numbers:
+                    before = claim[max(0, match.start() - 70):match.start()]
+                    after = claim[match.end():match.end() + 70]
+                    question = query.question
+                    question_prefix = question[:max((m.start() for m in _NUMBER.finditer(question)
+                                                     if _normalize_number(m[0]) == value), default=0)]
+                    amount_role = bool(re.search(r'\b(?:долг|задолженност\w*|сумм\w*|договор\w*\s+на)\b',
+                                                 question_prefix[-55:], re.I)
+                                       and re.search(r'\b(?:долг|задолженност\w*|сумм\w*|стоимост\w*|составля\w*|превыша\w*)\b',
+                                                     before[-55:] + after, re.I))
+                    date_role = bool(re.search(r'\b(?:подписан\w*|подписан\w*\s+ровно|для\s+спецификац\w*\s+от)\b',
+                                               question_prefix[-55:], re.I)
+                                     and re.search(r'\b(?:подписан\w*|спецификац\w*\s+от|ровно)\b',
+                                                   before[-55:] + after, re.I))
+                    duration_role = bool(_durations(question) and _durations(claim)
+                                         and any(n == int(value) and unit == 'day'
+                                                 for n, unit, _ in _durations(question))
+                                         and re.search(r'\b(?:просрочк\w*|дн\w*)\b', before[-45:] + after, re.I))
+                    if amount_role or date_role or duration_role:
+                        continue
                 before, after = claim[:match.start()], claim[match.end():]
                 if re.search(r'\bдоговор\w*\s+на\s*$', before, re.I) and value in _numbers(query.question):
                     continue

@@ -1,0 +1,55 @@
+{
+  "task": "D4-C3",
+  "status": "decision_without_live_ablation",
+  "head": "ecd3980c4f1513f06d4fb2ae22a3768974de9d56",
+  "candidate_mode": "batch prose with local numeric validation and bounded repair",
+  "critic_mode": "not available for batch prose; legal_critic.review_answer accepts structured Answer",
+  "sample": {
+    "name": "public demo_questions.csv",
+    "size": 18,
+    "source": "frozen agent-surrogate replies, not DeepSeek",
+    "candidate_csv_sha256": "ca1dfd05880bea3e17031dc1006e07a1274fc92d99a457bb68fe8c0525b3eeaa",
+    "comparator_csv_sha256": "cf73e808c2c0071e616c61a965b8cd01713b62d150ec1c9c1c2c7dcb3206115b"
+  },
+  "replay": {
+    "fresh_on_head": true,
+    "identical_answers": 18,
+    "generation_calls": 18,
+    "extra_repairs": 0,
+    "mean_local_latency_ms": 77.169,
+    "p95_local_latency_ms": 170.814,
+    "latency_excludes_model_and_network": true,
+    "source_report": "artifacts/d4-c3-critic-comparison/replay.json"
+  },
+  "independent_llm_judge_audit": {
+    "mode": "one Codex agent reviewing fixed replies against public comparator and documents",
+    "false_refusals_found": 0,
+    "fabricated_facts_found": 0,
+    "n": 18,
+    "round_scores": {
+      "1": [0.5, 0.5], "2": [0.75, 0.75], "3": [0.5, 0.5],
+      "4": [0.5, 0.5], "5": [0.5, 0.5], "6": [0.5, 0.5],
+      "7": [0.5, 0.5], "8": [0.5, 0.5], "9": [0.5, 0.5],
+      "10": [0.5, 0.5], "11": [0.5, 0.5], "12": [0.5, 0.5],
+      "13": [0.75, 0.75], "14": [0.5, 0.5], "15": [0.5, 0.5],
+      "16": [0.5, 0.5], "17": [0.5, 0.5], "18": [0.5, 0.5]
+    },
+    "match_rate": 0.5277777778,
+    "wins": 2,
+    "losses": 0,
+    "ties": 16,
+    "win_rate": 1.0,
+    "surrogate_score": 0.6694444445,
+    "official_score_prediction": false
+  },
+  "ablation": {
+    "same_question_set_with_live_critic_and_without": false,
+    "critic_false_facts": null,
+    "critic_false_refusals": null,
+    "critic_latency_ms": null,
+    "quality_delta": null,
+    "reason": "No confirmed local platform DeepSeek API; the existing critic is for structured web answers and does not consume batch ProseAnswer. A scripted critic would not measure semantic quality."
+  },
+  "decision": "keep batch critic disabled; no evidence for extra model call or repair loop",
+  "submission_recommendation": "do not spend a daily attempt based on this replay and surrogate score alone"
+}
