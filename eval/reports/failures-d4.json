@@ -1,0 +1,68 @@
+{
+  "task": "D4-E2",
+  "scope": "submission path (ANSWER_MODE=prose) through real solution.py and a synthetic HTTP proxy",
+  "live_model_called": false,
+  "platform_submission_made": false,
+  "scenarios": [
+    {
+      "fault": "HTTP 401",
+      "row": "extractive fallback (closest clause quote)",
+      "service_message": false
+    },
+    {
+      "fault": "HTTP 429 after retry",
+      "row": "extractive fallback",
+      "service_message": false
+    },
+    {
+      "fault": "HTTP 500 after retry",
+      "row": "extractive fallback",
+      "service_message": false
+    },
+    {
+      "fault": "non-JSON body",
+      "row": "extractive fallback",
+      "service_message": false
+    },
+    {
+      "fault": "empty content",
+      "row": "extractive fallback",
+      "service_message": false
+    },
+    {
+      "fault": "finish_reason='length'",
+      "row": "model text kept",
+      "service_message": false
+    },
+    {
+      "fault": "model hangs near batch deadline",
+      "row": "extractive fallback; later questions skip the model",
+      "service_message": false,
+      "main_before_fix": "Не удалось обработать запрос в пределах общего бюджета времени. Повторите запрос позже."
+    },
+    {
+      "fault": "reordered batch and dialogues",
+      "row": "each ID answers its own last user turn",
+      "service_message": false
+    }
+  ],
+  "key_in_csv_stdout_stderr_report": false,
+  "measured": {
+    "startup_seconds": 0.5,
+    "prompt_build_ms_median": 4,
+    "prompt_characters_median": 38824,
+    "prompt_characters_max": 55369,
+    "questions": 18,
+    "machine": "developer laptop, Python 3.10"
+  },
+  "capacity_estimate": {
+    "assumption": "one model call per question, MAX_WORKERS=8, budget 1170 s minus 15 s fallback reserve; DeepSeek latency on the platform is unknown, values below are arithmetic, not measurements",
+    "questions_within_budget_by_latency_seconds": {
+      "5": 1846,
+      "10": 923,
+      "20": 461,
+      "30": 307,
+      "60": 153
+    }
+  }
+}

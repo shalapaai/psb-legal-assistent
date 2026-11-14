@@ -116,7 +116,7 @@ class ProseEngineTests(unittest.TestCase):
     def test_no_regeneration_close_to_the_batch_deadline(self):
         client = ScriptedClient('Плата 470 000 рублей.')
         engine = self.engine(client, clock=lambda: 1000.0)
-        result = engine.answer(Query('1', 'Арендная плата?'), deadline=1010.0)
+        result = engine.answer(Query('1', 'Арендная плата?'), deadline=1030.0)
         self.assertEqual(result.answer_text, 'Плата 470 000 рублей.')
         self.assertEqual(len(client.calls), 1)
 
