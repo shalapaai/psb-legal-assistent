@@ -22,6 +22,7 @@ which needs claims bound to passages for the document viewer.
 from collections.abc import Sequence
 from dataclasses import dataclass
 from datetime import date
+from decimal import Decimal, ROUND_HALF_UP
 from pathlib import PurePosixPath
 import re
 import time
@@ -175,6 +176,117 @@ def _refuted_number(claim: str, match: re.Match, query: Query) -> bool:
                 or re.search(r'\b(?:не\s+подтвержд\w*|не\s+предусмотр\w*|нет)\b', after, re.I)
                 or re.search(r'\bне\s+подтвержд\w*\b', before, re.I)
                 or re.search(r'\bнет\s+документ\w*\b', before, re.I))
+
+
+_MONEY = re.compile(r'(?<![\w.,−-])([−-]?\d+(?:[   ]\d{3})*(?:[.,]\d{1,2})?)\s*руб(?:л\w*)?\.?', re.I)
+_PENALTY = re.compile(r'\b(?:неустойк\w*|пен[яиюей]+)\b', re.I)
+
+
+def _money_support(claim: str, question: str, documents: list[Document],
+                   points: list[str]) -> tuple[set[str], bool]:
+    """Prove one explicit ruble debt/delivery base and a daily penalty locally."""
+    money = list(_MONEY.finditer(claim))
+    if not money or not _PENALTY.search(question):
+        return set(), False
+    debt = r'(?:задолженност\w*|долг\w*|неоплаченн\w*\s+сумм\w*)'
+    delivery = r'стоимост\w*\s+непоставленн\w*\s+товар\w*'
+    bases = []
+    for amount in _MONEY.finditer(question):
+        prefix = question[max(0, amount.start() - 65):amount.start()]
+        suffix = question[amount.end():amount.end() + 45]
+        for kind, terms in (('debt', debt), ('delivery', delivery)):
+            if (re.search(terms + r'\s*(?:(?:составля\w*|в\s+размере|на\s+сумму)\s*)?[—=:–-]?\s*$', prefix, re.I)
+                    or re.match(r'\s*(?:' + terms + ')', suffix, re.I)):
+                if re.search(r'[−-]\s*$', prefix):
+                    return set(), False
+                bases.append((Decimal(_normalize_number(amount[1]).replace('−', '-')), kind))
+    if re.search(r'[−-]\s*\d+\s*(?:календарных\s+)?дн', question, re.I):
+        return set(), False
+    periods = _durations(question)
+    if len(bases) != 1 or len(periods) != 1:
+        return set(), False
+    base, kind = bases[0]
+    days, unit, day_kind = next(iter(periods))
+    if base <= 0 or base >= Decimal('1e18') or not 0 < days <= 1000000 or unit != 'day' or day_kind == 'work':
+        return set(), False
+    rules = []
+    basis = r'(?:неоплаченной суммы|суммы задолженности)' if kind == 'debt' else r'стоимости непоставленного [Тт]овара'
+    for document in documents:
+        for line in document.text.splitlines():
+            if not _PENALTY.search(line):
+                continue
+            rate = re.search(r'(\d+(?:[.,]\d+)?)\s*%\s+от\s+' + basis + r'\s+за каждый день просрочки', line)
+            if not rate:
+                continue
+            point = re.match(r'\s*(\d+\.\d+)\.', line)
+            if points and (not point or point[1] not in points):
+                continue
+            cap = re.search(r'но не более\s+(\d+(?:[.,]\d+)?)\s*%\s+от\s+' + basis, line)
+            if 'не более' in line and not cap:
+                continue
+            rules.append((Decimal(rate[1].replace(',', '.')),
+                          Decimal(cap[1].replace(',', '.')) if cap else None))
+    if len(rules) != 1:
+        return set(), False
+    rate, cap = rules[0]
+    raw = base * rate * days / Decimal(100)
+    final = min(raw, base * cap / Decimal(100)) if cap is not None else raw
+    raw, final = (value.quantize(Decimal('.01'), rounding=ROUND_HALF_UP) for value in (raw, final))
+    is_penalty = bool(_PENALTY.search(claim) or re.match(
+        r'\s*(?:Итого\s*[:—-]?\s*|К взысканию\s*[:—-]?\s*)?\d[\d   .,]*\s*руб', claim, re.I))
+    allowed = set()
+    bad = bool(re.search(r'[−-]\s*\d+(?:[.,]\d+)?\s*(?:%|(?:календарных\s+)?дн)', claim, re.I))
+    for index, amount in enumerate(money):
+        value = Decimal(_normalize_number(amount[1]).replace('−', '-'))
+        prefix = claim[max(0, amount.start() - 65):amount.start()]
+        base_role = bool(re.search((debt if kind == 'debt' else delivery)
+                                  + r'\s*(?:(?:составля\w*|в\s+размере|на\s+сумму)\s*)?[—=:–-]?\s*$', prefix, re.I))
+        local = re.split(r'[,;]\s*', claim[:amount.start()])[-1]
+        after = claim[amount.end():]
+        intermediate = bool(re.search(r'(?:без\s+(?:уч[её]та\s+)?(?:ограничения|предела)|до\s+(?:применения\s+)?(?:ограничения|предела))', local, re.I)
+                            or re.match(r'\s*(?:до\s+(?:применения\s+)?(?:ограничения|предела)|без\s+ограничения)', after, re.I))
+        if re.search(r'итог\w*|с\s+уч[её]том', local, re.I):
+            intermediate = False
+        role_prefix = claim[money[index - 1].end() if index else 0:amount.start()]
+        penalty_role = bool(_PENALTY.search(role_prefix) or re.search(r'итог\w*|к взысканию', role_prefix, re.I)
+                            or index == 0 and (re.match(r'\s*(?:Итого\s*[:—-]?\s*)?$', role_prefix, re.I)
+                                               or re.search(r'[×*]', role_prefix)))
+        negative = bool(re.search(r'[−-]\s*$', role_prefix))
+        valid = not negative and (value == base and base_role
+                 or penalty_role and value == final and not base_role
+                 or penalty_role and value == raw and intermediate and not base_role)
+        if valid:
+            allowed.add(_normalize_number(amount[1]))
+        elif is_penalty or base_role:
+            bad = True
+    if is_penalty:
+        operand = r'([−-]?\d+(?:[   ]\d{3})*(?:[.,]\d+)?)'
+        expression = re.compile(operand + r'\s*(%)?\s*[×*]\s*' + operand
+                                + r'\s*(%)?\s*[×*]\s*' + operand + r'\s*=\s*' + operand)
+        for formula in expression.finditer(claim):
+            first, second, count, result = (Decimal(_normalize_number(formula[i]).replace('−', '-')) for i in (1, 3, 5, 6))
+            correct = (first == rate and formula[2] and second == base and not formula[4]
+                       or first == base and not formula[2] and second == rate and formula[4])
+            if correct and count == days and result == raw:
+                allowed.update(_normalize_number(formula[i]) for i in (1, 3, 5))
+            else:
+                bad = True
+        stated = _durations(claim)
+        if stated and stated != {(days, 'day', day_kind)}:
+            bad = True
+        for percent in re.finditer(r'(\d+(?:[.,]\d+)?)\s*%', claim):
+            value = Decimal(percent[1].replace(',', '.'))
+            prefix = claim[max(0, percent.start() - 25):percent.start()]
+            following = claim[percent.end():percent.end() + 55]
+            if re.search(r'ставк\w*\s*[:—-]?\s*$', prefix, re.I) or re.search(r'\b(?:в|за)\s+(?:каждый\s+)?день', following, re.I):
+                if value != rate:
+                    bad = True
+            elif re.search(r'(?:предел\w*|огранич\w*|не\s+более)\s*[:—-]?\s*$', prefix, re.I):
+                if value != cap:
+                    bad = True
+            elif value not in {rate, cap}:
+                bad = True
+    return allowed, bad
 
 
 class ProseEngine:
@@ -335,6 +447,11 @@ class ProseEngine:
             for citation in re.finditer(r'\([^)]*\)', claim):
                 if re.search(r'\b(?:пп?|ст|ч|ред)\.', citation[0]):
                     known.update(_numbers(citation[0]) & _numbers(full_evidence))
+            money_known, money_problem = set(), False
+            current_identity = self._identities.resolve(query.question, query.document_ids)
+            if not conflict and current_identity.status == 'exact' and len(current_identity.candidates) == 1:
+                money_known, money_problem = _money_support(claim, query.question, company, points)
+            known.update(money_known)
             calculated = _calculated_rates(claim, evidence, query)
             known.update(str(value).rstrip('0').rstrip('.') if '.' in str(value) else str(value)
                          for value in calculated)
@@ -346,7 +463,7 @@ class ProseEngine:
                     if (int(period[1]), 'day', '') in _durations(query.question):
                         calculation_periods.append(period)
                         known.add(period[1])
-            missing = []
+            missing = ['денежный расчёт'] if money_problem else []
             for match in _NUMBER.finditer(claim):
                 value = _normalize_number(match[0])
                 if value in known or _refuted_number(claim, match, query):
