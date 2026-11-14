@@ -32,6 +32,15 @@ def review(query: Query, result: Answer, *, client: Completer,
                          deadline=deadline, context_notes=context_notes)
 
 
+def review_and_repair(query: Query, result: Answer, *, client: Completer,
+                      documents: Mapping[str, Document], passages: Sequence[Passage],
+                      deadline: float | None = None, context_notes: Mapping | None = None):
+    from legal_critic import repair_after_review
+
+    return repair_after_review(query, result, documents, passages, client,
+                               deadline=deadline, context_notes=context_notes)
+
+
 def answer(
     query: Query, *, client: Completer | None = None,
     documents: Mapping[str, Document] | None = None,
