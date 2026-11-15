@@ -11,7 +11,7 @@ from types import SimpleNamespace
 from unittest.mock import patch
 
 from scripts.submission_rules import SubmissionError
-from scripts.submission_runtime import run_gate, run_isolated_batch, validate_csv
+from scripts.submission_runtime import run_gate, run_isolated_batch, synthetic_reply, validate_csv
 
 
 class SubmissionContractTests(unittest.TestCase):
@@ -84,6 +84,17 @@ class SubmissionContractTests(unittest.TestCase):
         self.write([('1', 'x')], ('answer', 'id'))
         with self.assertRaises(SubmissionError):
             validate_csv(self.output, ['1'])
+
+    def test_synthetic_proxy_accepts_prose_and_structured_prompts(self):
+        prose = [{'role': 'system', 'content': 'Тест'},
+                 {'role': 'user', 'content': 'Перечень всех документов базы знаний:\n'
+                  'ДОКУМЕНТЫ КОМПАНИИ\nТест\nВОПРОС\nЧто делать?'}]
+        self.assertTrue(synthetic_reply(prose))
+        structured = [{'role': 'system', 'content': 'Тест'},
+                      {'role': 'user', 'content': json.dumps({'claims': [1, 2]})}]
+        self.assertEqual(json.loads(synthetic_reply(structured))['supported'], [True, True])
+        with self.assertRaises(ValueError):
+            synthetic_reply([prose[0], {'role': 'user', 'content': 'Перечень всех документов базы знаний:'}])
 
     def test_developer_environment_cannot_be_reported_as_clean(self):
         # Fails before opening an archive: the project's own .venv is not evidence
