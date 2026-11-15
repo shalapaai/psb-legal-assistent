@@ -61,17 +61,26 @@ class SearchIndex:
         self._postings = defaultdict(list)
         self._number_postings = defaultdict(set)
         self._lengths = {}
+        # Source identity is constant for every passage of a document. Keep this
+        # constructor-local: no persistent index or shared mutable query cache.
+        identities = {}
         for p in passages:
             if p.document_id not in self._documents:
                 raise ValueError('Фрагмент ссылается на неизвестный документ')
             d = self._documents[p.document_id]
             p.validate_in(d)
-            terms = tokenize(' '.join((d.title, d.source_name, p.locator or '', p.text)))
+            if p.document_id not in identities:
+                identity = d.title + ' ' + d.source_name
+                identities[p.document_id] = (tokenize(identity), document_numbers(identity))
+            header_terms, numbers = identities[p.document_id]
+            # The original fields are whitespace-separated, so concatenating
+            # their token sequences preserves frequencies and insertion order.
+            terms = header_terms + tokenize(' '.join((p.locator or '', p.text)))
             self._lengths[p.passage_id] = len(terms)
             for term, frequency in Counter(terms).items():
                 self._postings[term].append((p.passage_id, frequency))
             # Only source identity/header, never numbers mentioned in body clauses.
-            for number in document_numbers(d.title + ' ' + d.source_name):
+            for number in numbers:
                 self._number_postings[number].add(p.passage_id)
         self._count = len(passages)
         self._average_length = sum(self._lengths.values()) / self._count if self._count else 1
