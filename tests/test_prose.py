@@ -53,6 +53,7 @@ class ProseEngineTests(unittest.TestCase):
         cls.retrieval = RetrievalEngine(cls.corpus.documents, cls.passages, None)
 
     def engine(self, client, **options):
+        options.setdefault('trim_extras', False)
         return ProseEngine(self.corpus.documents, self.passages, client, retrieval=self.retrieval,
                            today=date(2026, 11, 14), **options)
 

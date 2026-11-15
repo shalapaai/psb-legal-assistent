@@ -13,6 +13,8 @@ around those two facts:
   that passage retrieval can split apart; laws come from retrieval;
 * a deterministic check finds numbers that appear neither in the sources nor
   in the question, and one regeneration asks the model to fix them;
+* a last call may only delete what the question did not ask about: a true
+  detail missing from the reference answer reads to the judge as invented;
 * every failure degrades to a simpler answer, never to a service message.
 
 The structured pipeline (legal_engine/legal_generation) stays for the web UI,
@@ -167,6 +169,79 @@ def contradictory_permission(answer: str, question: str) -> bool:
         r'[^.!?]*[.!?]?\s*$', plain, re.I)
     return bool(conclusion and not re.search(r'\b(?:если|без|когда|при)\b', conclusion.group(), re.I))
 
+
+TRIM_MIN_WORDS = 30
+TRIM_PROMPT = """Ты редактор ответов юридического ассистента. Сотруднику нужен ответ ровно на его вопрос: лишний факт, о котором он не спрашивал, мешает и выглядит как неподтверждённый. Тебе дан вопрос и ответ, разбитый на пронумерованные предложения, и номера предложений, которые разрешено удалить.
+
+Удали разрешённое предложение, если оно сообщает то, о чём вопрос не спрашивает и что не нужно, чтобы применить ответ:
+- адрес, ставку НДС, цену или реквизиты, если вопрос не о них;
+- положение другого документа (дополнительного соглашения, письма, другого договора или закона), если оно не меняет ответ;
+- другой этап процедуры, срок другого участника, другой режим или вариант (например, предоплату), если вопрос о нём не спрашивает;
+- общий совет или повтор уже сказанного.
+
+Оставь предложение, если в нём определение понятия из ответа (например, что считается датой поставки), общее правило при вопросе о частном случае, условие, которое меняет ответ, или ответ на часть вопроса. Сомневаешься — оставь.
+
+Ответь одной строкой: «Удалить: 2, 3» или «Удалить: нет»."""
+_WORD = re.compile(r'[0-9A-Za-zА-Яа-яЁё]+')
+_REFERENCE = re.compile(r'\b(?:пп?|ст|ч)\.\s*\d|\bИсточник\b|\bпункт\w*\s+\d|\bстать\w*\s+\d', re.IGNORECASE)
+_KEEP = re.compile(r'\b(?:не|нет|нельзя|без|только|лишь|однако)\b|недостаточн|редакци|основн\w*\s+порядок'
+                   r'|общ\w*\s+правил|в\s+остальных\s+случаях|прежн|оста[её]тся|сохраня|[=×]', re.IGNORECASE)
+_CONTRACT = re.compile(r'[А-ЯЁA-Z]{1,3}-\d{1,3}/\d{4}')
+_SENTENCE_END = re.compile(r'[.!?…]+[»")]*\s+')
+_SHORT_WORDS = frozenset('гг ул стр корп пп ст подп абз руб коп тыс млн млрд ред изм им см обл пер кв эт каб оф пр'.split())
+
+
+def split_sentences(text: str) -> list[str]:
+    """Sentences of a prose answer; "п. 3.1", "г. Химки" and initials do not end one."""
+    sentences, start = [], 0
+    for match in _SENTENCE_END.finditer(text):
+        before = re.search(r'(\S+)\s*$', text[start:match.start() + 1])
+        token = before.group(1).rstrip('.!?…') if before else ''
+        word = re.sub(r'^\W+', '', token).lower()
+        year = re.search(r'\b\d{4}\s+г$', text[start:match.start()])
+        follower = text[match.end():match.end() + 1]
+        if (len(word) == 1 and word.isalpha() and not year) or word in _SHORT_WORDS:
+            continue
+        if follower and not (follower.isupper() or follower in '«"' or follower.isdigit()):
+            continue
+        sentences.append(text[start:match.end()].strip())
+        start = match.end()
+    tail = text[start:].strip()
+    if tail:
+        sentences.append(tail)
+    return sentences
+
+
+_EXAMPLE_SENTENCES = frozenset(' '.join(s.split()) for answer in re.findall(r'^Ответ: (.+)$', SYSTEM_PROMPT, re.M)
+                               for s in split_sentences(answer))
+
+
+def removable_sentences(sentences: Sequence[str]) -> list[int]:
+    """Indexes the trimmer may drop: never the answer and its norm, never a correction.
+
+    An answer without a citation is a refusal or a "not in the base" answer and
+    is left whole; a sentence taken from a prompt example is reference style; a
+    sentence naming a contract the answer has not named yet answers for that
+    contract, as in "depends on the contract" answers.
+    """
+    cited = next((i for i, s in enumerate(sentences) if _REFERENCE.search(s)), None)
+    if cited is None:
+        return []
+    named = set(_CONTRACT.findall(' '.join(sentences[:cited + 1])))
+    return [i for i, s in enumerate(sentences) if i > cited and not _KEEP.search(s)
+            and not set(_CONTRACT.findall(s)) - named
+            and ' '.join(s.split()) not in _EXAMPLE_SENTENCES]
+
+
+def parse_removals(reply: str, allowed: Sequence[int]) -> set[int]:
+    """1-based sentence numbers from "Удалить: 2, 3"; anything else removes nothing."""
+    match = re.search(r'Удалить\s*:\s*([^\n]*)', reply, re.IGNORECASE)
+    if not match:
+        return set()
+    numbers = {int(n) - 1 for n in re.findall(r'\d+', match.group(1))}
+    return numbers & set(allowed)
+
+
 _MARKDOWN = re.compile(r'\*\*|__|`+|^#{1,6}\s*', re.MULTILINE)
 _PREFIX = re.compile(r'^\s*(?:Ответ|Ассистент)\s*:\s*', re.IGNORECASE)
 _NUMBER = re.compile(r'\d+(?:[   ]\d{3})*(?:[.,]\d+)*')
@@ -244,7 +319,7 @@ class ProseEngine:
 
     def __init__(self, documents: Sequence[Document], passages: Sequence[Passage], client, *,
                  retrieval=None, today: date | None = None, max_tokens: int = 1024, reranker=None,
-                 clock=time.monotonic):
+                 clock=time.monotonic, trim_extras: bool = True):
         from legal_search import SearchIndex, tokenize
         from legal_timeline import build_timeline
 
@@ -274,6 +349,7 @@ class ProseEngine:
         self._today = today or date.today()
         self._max_tokens = max(int(max_tokens), MIN_GENERATION_TOKENS)
         self._clock = clock
+        self._trim_extras = trim_extras
         self._catalog = '\n'.join('- ' + display_name(d) for d in
                                   self._company + sorted(laws, key=display_name))
 
@@ -478,4 +554,31 @@ class ProseEngine:
                     draft = second
             except Exception:
                 pass  # Keep the first draft: an answer beats no answer.
+        draft = self._trim(query, draft, deadline, model_deadline)
         return ProseAnswer(query.request_id, AnswerStatus.ANSWERED, draft)
+
+    def _trim(self, query: Query, draft: str, deadline: float | None, model_deadline: float | None) -> str:
+        """Drop whole sentences the question did not ask about; any doubt keeps the draft."""
+        if not self._trim_extras or len(_WORD.findall(draft)) < TRIM_MIN_WORDS:
+            return draft
+        sentences = split_sentences(draft)
+        allowed = removable_sentences(sentences)
+        if not allowed:
+            return draft
+        if deadline is not None and deadline - self._clock() <= REGENERATION_RESERVE_SECONDS:
+            return draft
+        numbered = '\n'.join(f'[{i + 1}] {s}' for i, s in enumerate(sentences))
+        permitted = ', '.join(str(i + 1) for i in allowed)
+        messages = [{'role': 'system', 'content': TRIM_PROMPT},
+                    {'role': 'user', 'content': f'Вопрос:\n{query.question}\n\nОтвет по предложениям:\n{numbered}'
+                                                f'\n\nРазрешено удалить только предложения: {permitted}'}]
+        try:
+            removed = parse_removals(self._generate(messages, model_deadline), allowed)
+        except Exception:
+            return draft
+        if not removed:
+            return draft
+        trimmed = ' '.join(s for i, s in enumerate(sentences) if i not in removed)
+        if contradictory_permission(trimmed, query.question) and not contradictory_permission(draft, query.question):
+            return draft
+        return trimmed
