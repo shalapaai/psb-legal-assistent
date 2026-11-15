@@ -14,6 +14,47 @@ PLATFORM_TIMEOUT_SECONDS = 1200
 FINALIZATION_RESERVE_SECONDS = 30
 DEFAULT_BATCH_TIMEOUT_SECONDS = PLATFORM_TIMEOUT_SECONDS - FINALIZATION_RESERVE_SECONDS
 PROSE_TEMPERATURE = 0.0
+RETRY_WORKERS = 2
+RETRY_WAIT_MULTIPLIERS = (1, 3, 6, 12, 12, 12, 12)
+RETRY_RESERVE_SECONDS = 90
+
+
+def retry_wait_seconds() -> float:
+    try:
+        value = float(os.environ.get('BATCH_RETRY_WAIT_SECONDS', '5'))
+    except ValueError:
+        return 5.0
+    return min(max(value, 0.0), 60.0)
+
+
+def retry_failed(failed, queries, answer_one, send, deadline, *, workers, base_wait, clock=None, sleep=None):
+    """Re-ask questions that got only the fallback quote while time remains.
+
+    An overloaded proxy answers 429/503 for a while; the first pass spends a
+    few seconds of retries and degrades to a quote the judge scores as a loss,
+    while most of the 20-minute budget is unused. Fewer workers and growing
+    pauses give the proxy room; a row is replaced only by a real answer.
+    """
+    import time
+    from concurrent.futures import ThreadPoolExecutor
+
+    clock = clock or time.monotonic
+    sleep = sleep or time.sleep
+    remaining = list(failed)
+    for multiplier in RETRY_WAIT_MULTIPLIERS:
+        pause = base_wait * multiplier
+        if not remaining or clock() + pause >= deadline - RETRY_RESERVE_SECONDS:
+            break
+        sleep(pause)
+        with ThreadPoolExecutor(max_workers=max(1, workers), thread_name_prefix='legal-retry') as pool:
+            results = list(pool.map(lambda index: (index, answer_one(queries[index])), remaining))
+        remaining = []
+        for index, (row, status) in results:
+            if status == 'technical_error':
+                remaining.append(index)
+            else:
+                send(('row', index, row))
+    return remaining
 
 
 class BatchError(ValueError):
@@ -175,7 +216,7 @@ def _batch_worker(queries, data_dir, deadline, connection, observe=False):
                 engine = ProseEngine(corpus.documents, passages, client, retrieval=engine,
                                      max_tokens=settings.max_tokens)
             stage('index', started)
-            def process_one(query):
+            def answer_one(query):
                 request.request_id = query.request_id
                 started = time.monotonic()
                 emit({'kind': 'request_start'})
@@ -196,11 +237,12 @@ def _batch_worker(queries, data_dir, deadline, connection, observe=False):
                 finally:
                     emit({'kind': 'request_done', 'seconds': time.monotonic() - started, 'status': status})
                     del request.request_id
-                return row
+                return row, status
 
             workers = min(settings.max_workers, len(queries))
             scheduled = iter(enumerate(queries))
             completed = 0
+            failed = []
             # Keep only MAX_WORKERS futures, not an unbounded queue of hidden N.
             with ThreadPoolExecutor(max_workers=workers, thread_name_prefix='legal-query') as pool:
                 pending = {}
@@ -210,7 +252,7 @@ def _batch_worker(queries, data_dir, deadline, connection, observe=False):
                         item = next(scheduled, None)
                         if item is not None:
                             index, query = item
-                            pending[pool.submit(process_one, query)] = index
+                            pending[pool.submit(answer_one, query)] = index
 
                 for _ in range(workers):
                     submit_next()
@@ -222,12 +264,17 @@ def _batch_worker(queries, data_dir, deadline, connection, observe=False):
                             break
                         for future in done:
                             index = pending.pop(future)
-                            send(('row', index, future.result()))
+                            row, status = future.result()
+                            send(('row', index, row))
+                            if status == 'technical_error':
+                                failed.append(index)
                             completed += 1
                             submit_next()
                 finally:
                     for future in pending:
                         future.cancel()
+            retry_failed(failed, queries, answer_one, send, deadline,
+                         workers=min(RETRY_WORKERS, workers), base_wait=retry_wait_seconds())
             # If HTTP stalls, the parent still terminates this entire process at
             # the same deadline; no executor thread can hold the supervisor open.
         if completed == len(queries):

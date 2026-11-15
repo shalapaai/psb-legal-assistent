@@ -8,7 +8,7 @@ import shutil
 import subprocess
 import sys
 import tempfile
-from threading import Event, Thread
+from threading import Event, Lock, Thread
 import time
 import unittest
 
@@ -35,6 +35,13 @@ class FaultyProxy(BaseHTTPRequestHandler):
         if fault in {'401', '429', '500'}:
             self.reply(int(fault), b'{"error": "synthetic"}')
             return
+        if fault == 'перегрузка':
+            with self.server.lock:
+                self.server.overloaded[question] = self.server.overloaded.get(question, 0) + 1
+                refused = self.server.overloaded[question] <= 4
+            if refused:
+                self.reply(503, b'{"error": "synthetic overload"}')
+                return
         if fault == 'json':
             self.reply(200, b'<html>not json</html>')
             return
@@ -63,6 +70,7 @@ class BatchFailureTests(unittest.TestCase):
         self.server = ThreadingHTTPServer(('127.0.0.1', 0), FaultyProxy)
         self.server.daemon_threads = True
         self.server.seen, self.server.release = [], Event()
+        self.server.overloaded, self.server.lock = {}, Lock()
         thread = Thread(target=self.server.serve_forever, daemon=True)
         thread.start()
 
@@ -83,7 +91,7 @@ class BatchFailureTests(unittest.TestCase):
                'LLM_API_KEY': KEY, 'LLM_MODEL': 'synthetic-model', 'MAX_WORKERS': workers,
                'LLM_MAX_RETRIES': '1', 'LLM_RETRY_BASE_SECONDS': '0.05',
                'LLM_MAX_RETRY_DELAY_SECONDS': '0.2', 'LLM_TIMEOUT_SECONDS': '30',
-               'PYTHONIOENCODING': 'utf-8'}
+               'BATCH_RETRY_WAIT_SECONDS': '0.05', 'PYTHONIOENCODING': 'utf-8'}
         if 'SYSTEMROOT' in os.environ:
             env['SYSTEMROOT'] = os.environ['SYSTEMROOT']
         command = [sys.executable, str(ROOT / 'solution.py'), '--report', str(self.root / 'run.json'),
@@ -118,6 +126,16 @@ class BatchFailureTests(unittest.TestCase):
             self.assertTrue(answer.strip())
             self.assertFalse(any(phrase in answer for phrase in SERVICE), answer)
         self.assertTrue(all(auth == f'Bearer {KEY}' for auth, _ in self.server.seen))
+
+    def test_temporary_overload_is_retried_into_a_real_answer(self):
+        rows = [('ok', f'метка-ok {RENT}'), ('busy', f'метка-busy сбой-перегрузка {RENT}'),
+                ('dead', f'метка-dead сбой-500 {RENT}')]
+        answers, order = self.run_batch(rows)
+        self.assertEqual(order, ['ok', 'busy', 'dead'])
+        self.assertEqual(answers['ok'], 'Синтетический ответ метка-ok.')
+        self.assertEqual(answers['busy'], 'Синтетический ответ метка-busy.')
+        self.assertTrue(answers['dead'].startswith(FALLBACK), answers['dead'])
+        self.assertGreater(self.server.overloaded[f'метка-busy сбой-перегрузка {RENT}'], 4)
 
     def test_dialogues_and_reordering_do_not_mix_answers(self):
         rows = [('d1', f'Пользователь: метка-old1 {RENT}\nАссистент: Ответ: метка-old1.\n'
