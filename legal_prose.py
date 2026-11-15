@@ -39,11 +39,14 @@ LAW_PASSAGES_PER_QUERY = 10
 COMPANY_HITS_FOR_DATES = 3
 LAW_HITS_FOR_DATES = 3
 RELATIVE_HIT_SCORE = 0.5
-_LAW_WORDS = re.compile(r'\b(?:закон\w*|кодекс\w*|тк|нк|гк|коап|фз|налог\w*|штраф\w*|мрот)\b', re.I)
+_LAW_WORDS = re.compile(r'\b(?:закон\w*|кодекс\w*|тк|нк|гк|коап|фз|налог\w*|ндс|ндфл|штраф\w*|мрот)\b', re.I)
 DATE_BRIEF_TITLE = ('СПРАВКА О ДАТАХ (рассчитана по датам из вопроса и документов; '
                     'это не источник — ссылайся на сами документы)')
 # Below this many seconds before the batch deadline a regeneration is skipped.
 REGENERATION_RESERVE_SECONDS = 45.0
+FALLBACK_RESERVE_SECONDS = 15.0
+FALLBACK_CANDIDATES = 5
+FALLBACK_MIN_WORDS = 6
 
 SYSTEM_PROMPT = """Ты — юридический ассистент сотрудников ООО «Меридиан». Отвечаешь на вопросы по базе знаний: внутренние документы компании (договоры, дополнительные соглашения, регламенты, письма, служебные записки) и выдержки из законов. Сегодня {today}.
 
@@ -342,14 +345,22 @@ class ProseEngine:
 
     def _fallback(self, query: Query, law_passages: list[Passage]) -> str:
         """Extractive answer when the model is unavailable: the closest clause."""
-        candidates = list(law_passages[:1])
+        def substantive(passages):
+            passages = list(passages)
+            return next((p for p in passages if len(p.text.split()) >= FALLBACK_MIN_WORDS), None) \
+                or (passages[0] if passages else None)
+
+        focus = self._focus_laws(query)
+        ranked = self._law_index.search(query.question, top_k=FALLBACK_CANDIDATES) if focus else ()
+        law = substantive([self._law_index.passage(h.passage_id) for h in ranked if h.document_id in focus])
+        candidates = [law] if law else []
         if self._company_index is not None:
-            hits = self._company_index.search(query.question, top_k=5)
-            for hit in hits:
-                passage = self._company_index.passage(hit.passage_id)
-                if len(passage.text.split()) > 8:
-                    candidates.insert(0, passage)
-                    break
+            hits = self._company_index.search(query.question, top_k=FALLBACK_CANDIDATES)
+            company = substantive(self._company_index.passage(h.passage_id) for h in hits)
+            if company:
+                candidates.append(company) if law else candidates.insert(0, company)
+        if not candidates and law_passages:
+            candidates = [substantive(law_passages[:FALLBACK_CANDIDATES])]
         if not candidates:
             return 'В базе знаний не найдено положений, относящихся к этому вопросу.'
         passage = candidates[0]
@@ -442,21 +453,33 @@ class ProseEngine:
     def answer(self, query: Query, *, deadline: float | None = None) -> ProseAnswer:
         law_passages = self._law_passages_for(query, deadline)
         messages = self.build_messages(query, law_passages)
+        model_deadline = None if deadline is None else deadline - FALLBACK_RESERVE_SECONDS
+
+        def fallback():
+            return ProseAnswer(query.request_id, AnswerStatus.TECHNICAL_ERROR,
+                               self._fallback(query, law_passages))
+
+        def expired():
+            return model_deadline is not None and self._clock() >= model_deadline
+
+        if expired():
+            return fallback()
         try:
-            draft = self._generate(messages, deadline)
+            draft = self._generate(messages, model_deadline)
         except Exception:
+            if expired():
+                return fallback()
             try:
-                draft = self._generate(messages, deadline)
+                draft = self._generate(messages, model_deadline)
             except Exception:
-                return ProseAnswer(query.request_id, AnswerStatus.TECHNICAL_ERROR,
-                                   self._fallback(query, law_passages))
+                return fallback()
         kept, missing = self._claim_support(draft, query, law_passages)
         time_left = None if deadline is None else deadline - self._clock()
-        if missing and (time_left is None or time_left > REGENERATION_RESERVE_SECONDS):
+        if missing and not expired() and (time_left is None or time_left > REGENERATION_RESERVE_SECONDS):
             note = REGENERATION_NOTE.format(numbers=', '.join(missing), draft=draft)
             try:
                 second = self._generate(messages + [{'role': 'assistant', 'content': draft},
-                                                    {'role': 'user', 'content': note}], deadline)
+                                                    {'role': 'user', 'content': note}], model_deadline)
                 second_kept, second_missing = self._claim_support(second, query, law_passages)
                 if len(second_missing) < len(missing):
                     draft = second

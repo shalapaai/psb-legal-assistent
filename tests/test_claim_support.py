@@ -22,7 +22,7 @@ class ClaimSupportTests(unittest.TestCase):
         engine = ProseEngine(self.documents, self.passages, client,
                              today=date(2026, 11, 14), clock=lambda: 1000.0)
         result = engine.answer(Query('unrelated-id', question, history=history),
-                               deadline=1010.0 if near_deadline else None)
+                               deadline=1030.0 if near_deadline else None)
         return result, client
 
     def test_repeated_invented_amount_never_survives_repair(self):

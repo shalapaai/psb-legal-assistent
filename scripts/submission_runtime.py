@@ -23,6 +23,9 @@ else:
     from submission_rules import ROOT, SubmissionError
 
 
+PROSE_ANSWER = 'Синтетический ответ проверки упаковки, без юридического содержания.'
+
+
 class SyntheticProxy(BaseHTTPRequestHandler):
     """Local synthetic provider for prose and structured batch modes."""
 
@@ -47,10 +50,10 @@ class SyntheticProxy(BaseHTTPRequestHandler):
 
 def synthetic_reply(messages):
     content = messages[1]['content']
+    if 'ДОКУМЕНТЫ КОМПАНИИ' in content and 'ВОПРОС\n' in content:
+        return PROSE_ANSWER
     if content.startswith('Перечень всех документов базы знаний:'):
-        if 'ДОКУМЕНТЫ КОМПАНИИ' not in content or 'ВОПРОС\n' not in content:
-            raise ValueError('Incomplete prose prompt')
-        return 'Ответ зависит от условий документов компании и обстоятельств вопроса.'
+        raise ValueError('Incomplete prose prompt')
     payload = json.loads(content)
     if 'claims' in payload:
         draft = {'supported': [True] * len(payload['claims'])}
@@ -83,6 +86,7 @@ def validate_csv(path: Path, ids: list[str]) -> dict:
         'Не удалось обработать запрос в пределах общего бюджета времени.',
         'Не удалось обработать запрос из-за технического сбоя.',
         'Технический результат: обработка запроса ещё не завершена.',
+        'По базе знаний к вопросу относится положение',
     )) for r in rows)
     if errors:
         raise SubmissionError('Batch silently returned technical errors')
