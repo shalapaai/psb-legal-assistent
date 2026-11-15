@@ -107,6 +107,24 @@ class ProseEngineTests(unittest.TestCase):
         result = self.engine(client).answer(Query('1', 'Арендная плата?'))
         self.assertEqual(result.answer_text, 'Плата 450 000 рублей (п. 3.1).')
 
+    def test_edition_aside_without_event_date_triggers_one_regeneration(self):
+        aside = ('Шесть месяцев (ст. 70 ТК РФ). В базе статья приведена в редакции, изменённой с 1 сентября '
+                 '2026 г. (Федеральный закон от 9 апреля 2026 г. № 91-ФЗ).')
+        clean = 'Для главных бухгалтеров срок испытания не может превышать шести месяцев (ст. 70 ТК РФ).'
+        client = ScriptedClient(aside, clean)
+        result = self.engine(client).answer(Query('2', 'Какой максимальный срок испытания главному бухгалтеру?'))
+        self.assertEqual(result.answer_text, clean)
+        self.assertEqual(len(client.calls), 2)
+        self.assertIn('нет даты события', client.calls[1]['messages'][-1]['content'])
+
+    def test_edition_remark_is_kept_when_the_question_has_a_date(self):
+        text = 'В августе 2024 года действовала редакция от 10.01.2023, прежняя редакция порога (п. 2.4).'
+        client = ScriptedClient(text)
+        result = self.engine(client).answer(Query('5', 'Договор на 12 млн рублей заключали в августе 2024 года. '
+                                                        'Нужно одобрение генерального директора?'))
+        self.assertEqual(result.answer_text, text)
+        self.assertEqual(len(client.calls), 1)
+
     def test_a_worse_regeneration_keeps_the_first_draft(self):
         first = 'Плата 450 000 рублей, рост до 999 000.'
         client = ScriptedClient(first, 'Плата 111 111 и 222 222 рублей.')
