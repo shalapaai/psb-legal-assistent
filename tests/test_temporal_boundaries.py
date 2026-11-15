@@ -80,8 +80,8 @@ class TemporalBoundaryTests(unittest.TestCase):
         self.assertNotIn('15.04.2025 к событию', on)
 
     def test_future_law_note_is_not_a_norm_in_force(self):
-        now = self.brief('В каких случаях заключается срочный трудовой договор?')
-        self.assertIn('изменения с 01.03.2027 ещё не вступили в силу', now)
+        self.assertEqual(self.brief('В каких случаях заключается срочный трудовой договор?'), '')
+        self.assertEqual(self.brief('Какой максимальный срок испытания можно установить главному бухгалтеру?'), '')
         later = self.brief('Можно ли заключить срочный трудовой договор в 2027 году на время отпуска?')
         self.assertIn('изменения вступают в силу с 01.03.2027, их текста в базе нет', later)
 
