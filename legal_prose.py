@@ -30,7 +30,7 @@ from legal_contracts import AnswerStatus, Document, DocumentKind, MessageRole, P
 
 
 MAX_ANSWER_CHARS = 9_500
-MIN_GENERATION_TOKENS = 2_048
+MIN_GENERATION_TOKENS = 4_096
 LAW_CONTEXT_CHARS = 140_000
 FULL_LAW_DOCUMENT_CHARS = 25_000
 LAW_PASSAGES_PER_QUERY = 10
@@ -87,7 +87,9 @@ SYSTEM_PROMPT = """Ты — юридический ассистент сотру
 
 Формат: обычный текст на русском языке, одним абзацем, обычно 2–3 предложения и 25–70 слов, как в примерах ниже. Длиннее — только если вопрос сам спрашивает о нескольких вещах, о порядке действий или просит расчёт. Без markdown, заголовков, таблиц и эмодзи. Не пиши «в предоставленном контексте», «во фрагментах» — пиши «по договору», «по регламенту», «в базе знаний».
 
-Примеры хороших ответов:
+Порядок работы. Сначала напиши строку «РАЗБОР:» и для себя коротко, до 150 слов, разбери вопрос: о каком документе, договоре или законе речь и есть ли похожие варианты; есть ли в вопросе дата события и какая редакция на неё действует; дословно выпиши фразы пунктов, на которых держится ответ, с номерами; сверь числа и даты из вопроса с порогами, сроками и условиями; есть ли в вопросе неверная предпосылка; чего в базе нет. Затем напиши строку «ОТВЕТ:» и после неё — только итоговый ответ сотруднику по правилам выше. Сотрудник видит только текст после «ОТВЕТ:», разбор ему не показывается.
+
+Примеры итоговых ответов (это текст, который идёт после «ОТВЕТ:»):
 
 Вопрос: Какая арендная плата по договору с ООО «Северный Склад» и до какого числа её нужно вносить?
 Ответ: Арендная плата по договору аренды № А-08/2024 с ООО «Северный Склад» — 450 000 рублей в месяц, включая НДС (п. 3.1). Вносится ежемесячно, не позднее 5-го числа текущего месяца (п. 3.2). Коммунальные платежи и электроэнергия оплачиваются отдельно по счетам арендодателя (п. 3.3).
@@ -196,6 +198,24 @@ def ungrounded_numbers(answer: str, sources: str) -> list[str]:
         if value not in known and value not in missing:
             missing.append(value)
     return missing
+
+
+_ANSWER_MARK = re.compile(r'^[\s*#]*ОТВЕТ[\s*]*:[\s*]*', re.MULTILINE)
+_ANALYSIS_MARK = re.compile(r'^[\s*#]*РАЗБОР[\s*]*:', re.MULTILINE)
+
+
+def final_answer(text: str) -> str:
+    """The part after «ОТВЕТ:»; the analysis before it never reaches the CSV.
+
+    A reply without the analysis is taken whole. An analysis without an answer
+    (cut by the token limit) is not an answer: the caller retries.
+    """
+    marks = list(_ANSWER_MARK.finditer(text))
+    if marks:
+        return text[marks[-1].end():].strip()
+    if _ANALYSIS_MARK.search(text):
+        return ''
+    return text
 
 
 def clean_answer(text: str) -> str:
@@ -367,7 +387,7 @@ class ProseEngine:
             text = generate(messages, max_tokens=self._max_tokens, deadline=deadline)
         else:
             text = self._client.complete(messages, deadline=deadline).text
-        text = clean_answer(text if isinstance(text, str) else '')
+        text = clean_answer(final_answer(text if isinstance(text, str) else ''))
         if not text:
             raise ValueError('Пустой ответ модели')
         return text

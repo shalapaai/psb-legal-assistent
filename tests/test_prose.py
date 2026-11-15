@@ -11,7 +11,8 @@ from legal_contracts import AnswerStatus, DocumentKind, Message, MessageRole, Qu
 from legal_engine import RetrievalEngine
 from legal_generation import generate_answer
 from legal_loader import load_corpus
-from legal_prose import ProseEngine, clean_answer, display_name, expand_legal_terms, ungrounded_numbers
+from legal_prose import (ProseEngine, clean_answer, display_name, expand_legal_terms, final_answer,
+                         ungrounded_numbers)
 
 ROOT = Path(__file__).resolve().parents[1]
 
@@ -38,6 +39,20 @@ class ProseHelpersTests(unittest.TestCase):
         # Single digits are list numbering or counts unless they carry a percent sign.
         self.assertEqual(ungrounded_numbers('1. Сначала. 2. Потом в 3 раза.', sources), [])
         self.assertEqual(ungrounded_numbers('Ставка 5%.', sources), ['5'])
+
+    def test_only_the_final_answer_reaches_the_csv(self):
+        reply = 'РАЗБОР:\nП-17/2024, п. 4.2: «30 календарных дней». 90 дней — неверно.\n\nОТВЕТ:\nОплата — 30 дней (п. 4.2).'
+        self.assertEqual(final_answer(reply), 'Оплата — 30 дней (п. 4.2).')
+        self.assertEqual(final_answer('**ОТВЕТ:** Да (п. 4.3).'), 'Да (п. 4.3).')
+        self.assertEqual(final_answer('Да (п. 4.3).'), 'Да (п. 4.3).')
+        self.assertEqual(final_answer('РАЗБОР:\nдоговор аренды, п. 4.3, круглосуточно'), '')
+
+    def test_an_analysis_cut_before_the_answer_is_retried(self):
+        client = ScriptedClient('РАЗБОР:\nп. 4.3', 'РАЗБОР:\nп. 4.3\nОТВЕТ:\nДа, круглосуточно (п. 4.3).')
+        result = ProseEngine(load_corpus(ROOT / 'docs/materials').documents, [], client,
+                             today=date(2026, 11, 14)).answer(Query('7', 'Пропускают ночью?'))
+        self.assertEqual(result.answer_text, 'Да, круглосуточно (п. 4.3).')
+        self.assertEqual(len(client.calls), 2)
 
     def test_clean_answer_removes_markdown_and_role_prefix(self):
         self.assertEqual(clean_answer('Ответ: **Да.** См. `п. 4.3`.\n\n\n\n## Итог\nВсё.'),
