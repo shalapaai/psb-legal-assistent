@@ -39,6 +39,15 @@ class ProseHelpersTests(unittest.TestCase):
         self.assertEqual(ungrounded_numbers('1. Сначала. 2. Потом в 3 раза.', sources), [])
         self.assertEqual(ungrounded_numbers('Ставка 5%.', sources), ['5'])
 
+    def test_a_calculation_from_grounded_numbers_is_not_an_invention(self):
+        sources = 'неустойка 0,1% за каждый день просрочки, но не более 10% от неоплаченной суммы (п. 7.2)'
+        question = 'Долг 200 000 рублей, просрочка 200 дней. Сколько неустойки?'
+        answer = ('200 000 × 0,1% × 200 = 40 000 рублей, но не более 10% от 200 000, '
+                  'то есть 20 000 рублей (п. 7.2).')
+        self.assertEqual(ungrounded_numbers(answer, sources + '\n' + question), [])
+        self.assertEqual(ungrounded_numbers('Неустойка 35 000 рублей при долге 200 000 (п. 7.2).',
+                                            sources + '\n' + question), ['35000'])
+
     def test_clean_answer_removes_markdown_and_role_prefix(self):
         self.assertEqual(clean_answer('Ответ: **Да.** См. `п. 4.3`.\n\n\n\n## Итог\nВсё.'),
                          'Да. См. п. 4.3.\n\nИтог\nВсё.')
