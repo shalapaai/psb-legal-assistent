@@ -20,7 +20,7 @@ which needs claims bound to passages for the document viewer.
 """
 
 from collections.abc import Sequence
-from dataclasses import dataclass
+from dataclasses import dataclass, replace
 from datetime import date
 from pathlib import PurePosixPath
 import re
@@ -38,6 +38,30 @@ COMPANY_HITS_FOR_DATES = 3
 LAW_HITS_FOR_DATES = 3
 RELATIVE_HIT_SCORE = 0.5
 _LAW_WORDS = re.compile(r'\b(?:закон\w*|кодекс\w*|тк|нк|гк|коап|фз|налог\w*|ндс|ндфл|штраф\w*|мрот)\b', re.I)
+_LETTER = r'А-Яа-яЁёA-Za-z'
+LEGAL_TERMS = (
+    (r'НДС', 'налогообложение производится по налоговой ставке'),
+    (r'УСН|упрощ[её]нк\w*', 'упрощенную систему налогообложения'),
+    (r'IT|ИТ|айти', 'деятельность в области информационных технологий'),
+    (r'НДФЛ', 'налог на доходы физических лиц налоговых баз'),
+    (r'ПДн|ПД', 'персональных данных'),
+    (r'ОЭЗ', 'особой экономической зоны'),
+    (r'НКО', 'некоммерческих организаций'),
+    (r'ИП', 'индивидуальные предприниматели'),
+    (r'ЕСХН', 'единый сельскохозяйственный налог'),
+    (r'ТКО', 'твердыми коммунальными отходами'),
+    (r'МРОТ', 'минимальный размер оплаты труда'),
+    (r'юрлиц\w*', 'юридических лиц'),
+    (r'физлиц\w*', 'физических лиц'),
+    (r'экспорт\w*', 'вывезенных в таможенной процедуре экспорта'),
+)
+_TERMS = tuple((re.compile(r'(?<![' + _LETTER + r'])(?:' + pattern + r')(?![' + _LETTER + r'])', re.I), words)
+               for pattern, words in LEGAL_TERMS)
+
+
+def expand_legal_terms(text: str) -> str:
+    extra = list(dict.fromkeys(words for pattern, words in _TERMS if pattern.search(text)))
+    return '\n'.join([text] + extra)
 DATE_BRIEF_TITLE = ('СПРАВКА О ДАТАХ (рассчитана по датам из вопроса и документов; '
                     'это не источник — ссылайся на сами документы)')
 # Below this many seconds before the batch deadline a regeneration is skipped.
@@ -197,19 +221,20 @@ class ProseEngine:
     def _law_passages_for(self, query: Query, deadline: float | None) -> list[Passage]:
         """Retrieved law passages, best first, without duplicates."""
         ordered: dict[str, Passage] = {}
+        if self._law_index is not None:
+            text = '\n'.join([m.content for m in query.history if m.role is MessageRole.USER]
+                             + [query.question])
+            for hit in self._law_index.search(expand_legal_terms(text), top_k=LAW_PASSAGES_PER_QUERY):
+                ordered.setdefault(hit.passage_id, self._law_index.passage(hit.passage_id))
         if self._retrieval is not None:
             try:
-                context = self._retrieval.retrieve(query, deadline=deadline)
+                expanded = replace(query, question=expand_legal_terms(query.question))
+                context = self._retrieval.retrieve(expanded, deadline=deadline)
                 for passage in context.passages:
                     if self._documents[passage.document_id].kind is DocumentKind.LAW:
                         ordered.setdefault(passage.passage_id, passage)
             except Exception:
-                pass  # Retrieval is an aid; the law index below still runs.
-        if self._law_index is not None:
-            text = '\n'.join([m.content for m in query.history if m.role is MessageRole.USER]
-                             + [query.question])
-            for hit in self._law_index.search(text, top_k=LAW_PASSAGES_PER_QUERY):
-                ordered.setdefault(hit.passage_id, self._law_index.passage(hit.passage_id))
+                pass
         return list(ordered.values())
 
     def _law_context(self, passages: list[Passage]) -> tuple[str, dict[str, list[Passage]]]:
@@ -240,7 +265,7 @@ class ProseEngine:
         words = set(tokenize(query.question))
         if self._law_index is None or not (words & self._law_topics or _LAW_WORDS.search(query.question)):
             return set()
-        hits = self._law_index.search(query.question, top_k=LAW_HITS_FOR_DATES)
+        hits = self._law_index.search(expand_legal_terms(query.question), top_k=LAW_HITS_FOR_DATES)
         best = max((h.score for h in hits), default=0.0)
         return {h.document_id for h in hits if h.score >= best * RELATIVE_HIT_SCORE}
 
@@ -319,7 +344,7 @@ class ProseEngine:
                 or (passages[0] if passages else None)
 
         focus = self._focus_laws(query)
-        ranked = self._law_index.search(query.question, top_k=FALLBACK_CANDIDATES) if focus else ()
+        ranked = self._law_index.search(expand_legal_terms(query.question), top_k=FALLBACK_CANDIDATES) if focus else ()
         law = substantive([self._law_index.passage(h.passage_id) for h in ranked if h.document_id in focus])
         candidates = [law] if law else []
         if self._company_index is not None:
