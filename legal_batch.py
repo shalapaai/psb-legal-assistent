@@ -13,10 +13,24 @@ from legal_history import parse_question as _query
 PLATFORM_TIMEOUT_SECONDS = 1200
 FINALIZATION_RESERVE_SECONDS = 30
 DEFAULT_BATCH_TIMEOUT_SECONDS = PLATFORM_TIMEOUT_SECONDS - FINALIZATION_RESERVE_SECONDS
+PROSE_TEMPERATURE = 0.0
 
 
 class BatchError(ValueError):
     """Safe input/output diagnostics; no raw row values or provider messages."""
+
+
+def submission_settings(settings):
+    """Greedy decoding for the prose answer: the same ZIP scored 41.103 and 33.197.
+
+    A non-zero TEMPERATURE from the task configuration adds sampling noise to
+    every answer; the judge zeroes a question for one invented detail.
+    """
+    if settings.answer_mode != 'prose':
+        return settings
+    from dataclasses import replace
+
+    return replace(settings, temperature=PROSE_TEMPERATURE)
 
 
 
@@ -136,7 +150,7 @@ def _batch_worker(queries, data_dir, deadline, connection, observe=False):
         emit({'kind': 'stage', 'name': name, 'seconds': time.monotonic() - started})
 
     try:
-        settings = Settings.from_env()
+        settings = submission_settings(Settings.from_env())
         started = time.monotonic()
         corpus = load_corpus(data_dir)
         stage('load_corpus', started)
