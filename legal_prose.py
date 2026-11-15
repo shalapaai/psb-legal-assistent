@@ -31,7 +31,7 @@ from legal_contracts import AnswerStatus, Document, DocumentKind, MessageRole, P
 
 MAX_ANSWER_CHARS = 9_500
 MIN_GENERATION_TOKENS = 2_048
-LAW_CONTEXT_CHARS = 36_000
+LAW_CONTEXT_CHARS = 45_000
 FULL_LAW_DOCUMENT_CHARS = 16_000
 LAW_PASSAGES_PER_QUERY = 10
 COMPANY_HITS_FOR_DATES = 3
@@ -64,6 +64,13 @@ def expand_legal_terms(text: str) -> str:
     return '\n'.join([text] + extra)
 DATE_BRIEF_TITLE = ('СПРАВКА О ДАТАХ (рассчитана по датам из вопроса и документов; '
                     'это не источник — ссылайся на сами документы)')
+LAW_NOTES_SCOPE = ('Пометки о редакциях законов относятся только к названным положениям и не мешают отвечать '
+                   'по остальным. Если положение, на котором держится ответ, действует в базе с более поздней '
+                   'даты, чем событие, но его текст сам охватывает дату события (называет годы или периоды), '
+                   'ответь по этому тексту и одной фразой оговори, с какой даты он действует. Если не '
+                   'охватывает — скажи, что нужной редакции в базе нет.')
+LAW_OUTLINE_POINT_CHARS = 300
+_LAW_POINT = re.compile(r'^\d+(?:\.\d+)*\.\s+\S.*$', re.MULTILINE)
 # Below this many seconds before the batch deadline a regeneration is skipped.
 REGENERATION_RESERVE_SECONDS = 45.0
 FALLBACK_RESERVE_SECONDS = 15.0
@@ -78,7 +85,7 @@ SYSTEM_PROMPT = """Ты — юридический ассистент сотру
 Правила:
 1. Опирайся только на документы из сообщения. Числа, суммы, сроки, ставки, проценты, даты, номера пунктов и статей бери только из них. Ничего не добавляй по памяти, даже если уверен.
 2. Отвечай только на заданный вопрос. Первое предложение — прямой ответ: «Да», «Нет», сумма, срок, ставка, порядок. Затем норма, на которой держится ответ, со ссылкой. Условие или исключение добавляй, только если оно меняет ответ на этот вопрос. Можно одно уточнение из того же документа, без которого ответ нельзя применить (например, что считается датой поставки). Пороги и диапазоны из документа («свыше 15 000 000 рублей», «от двух до шести месяцев») явно сверяй с числами из вопроса.
-3. Не добавляй то, о чём не спрашивали: соседние пункты документа (претензионный порядок, подсудность, хранение, кабинеты, сроки других согласующих), другие договоры и законы, общие советы. Не вводи собственных расчётов и чисел, которых нет в документах, если вопрос не просит посчитать. Не пиши вводных «Отмечу», «Важно», «Отдельно учтите», «То есть».
+3. Не добавляй то, о чём не спрашивали: соседние пункты документа (претензионный порядок, подсудность, хранение, кабинеты, сроки других согласующих), другие договоры и законы, общие советы. Не вводи собственных расчётов и чисел, которых нет в документах, если вопрос не просит посчитать. Если вопрос просит посчитать (сколько, какая сумма), посчитай по числам документа и вопроса, покажи расчёт одной строкой со знаком «=» (например, «1 000 000 × 10% = 100 000 рублей») и назови итог. Не пиши вводных «Отмечу», «Важно», «Отдельно учтите», «То есть».
 4. Ссылайся на документ и пункт в скобках: «(п. 3.1 договора аренды № А-08/2024)», «(ст. 70 ТК РФ)», «(ч. 2 ст. 13.11 КоАП РФ)». Если вывод держится на формулировке, процитируй её дословно в кавычках.
 5. Редакции. Если в вопросе нет даты события и в сообщении нет «Справки о датах», не пиши о редакциях законов, датах их изменений, изменяющих федеральных законах, дате выгрузки и «текущей дате» — отвечай по тексту базы. Если дата события есть, применяй редакцию, действовавшую на эту дату, и одной фразой скажи, если другая редакция дала бы иной ответ. Утратившая силу редакция применяется только к событиям периода её действия. Учитывай дополнительные соглашения (с какой даты и к каким партиям они применяются) и письма, дополняющие регламенты. Условия о датах читай буквально: «после 1 октября» не включает 1 октября, «с 21 апреля» включает 21 апреля; дата поставки не заменяет дату подписания спецификации. Прежние и будущие редакции законов по памяти не восстанавливай: если для даты из вопроса нужной редакции нет, скажи, что её нет в базе. «Справка о датах» рассчитана по датам из вопроса и документов: опирайся на неё, а ссылайся на сами документы.
 6. Если в вопросе неверная предпосылка (другая сумма, срок, номер, контрагент), прямо поправь её по документу и дай ответ по сути.
@@ -117,7 +124,7 @@ SYSTEM_PROMPT = """Ты — юридический ассистент сотру
 Ответ: В базе знаний нет документов о пособиях по беременности и родам, поэтому ответить по документам я не могу. По памяти отвечать не буду, так как нормы могли измениться. Для ответа обратитесь в отдел кадров или к юристу.
 """
 
-REGENERATION_NOTE = """Проверка черновика: {problems} Перепиши ответ тем же стилем, сохрани прямой ответ и ссылки на пункты, ничего нового не добавляй.
+REGENERATION_NOTE = """Проверка черновика: {problems} Перепиши ответ тем же стилем, сохрани прямой ответ и ссылки на пункты, ничего нового не добавляй. Пиши сразу ответ сотруднику: не упоминай проверку, черновик, предыдущий ответ и убранные числа.
 
 Черновик:
 {draft}"""
@@ -134,6 +141,20 @@ _EDITION_REMARK = re.compile(
     r'|редакци\w*,?\s+(?:изменённ|измененн|действующ)\w*\s+с\s+\d|изменен\w*\s+с\s+\d{1,2}\s+\w+\s+\d{4}'
     r'|вступ\w*\s+в\s+силу\s+с\s+\d',
     re.IGNORECASE)
+
+
+def law_outline(text: str) -> str:
+    """Opening of every numbered point of a long article.
+
+    A one-line general rule ("22 процента в случаях, не указанных...") loses to
+    long lists in passage search; the outline keeps it in front of the model.
+    """
+    points = []
+    for match in _LAW_POINT.finditer(text):
+        line = match.group().strip()
+        points.append(line if len(line) <= LAW_OUTLINE_POINT_CHARS
+                      else line[:LAW_OUTLINE_POINT_CHARS].rsplit(' ', 1)[0] + ' …')
+    return 'Начало каждого пункта статьи:\n' + '\n'.join(points) if points else ''
 
 
 def has_event_date(periods) -> bool:
@@ -205,7 +226,117 @@ def _numbers(text: str) -> set[str]:
         found.add(value)
         # "3.1" in a source also confirms "3" and "1"; "10.01.2023" confirms 2023.
         found.update(part for part in value.split('.') if part)
+    found.update(spelled_numbers(text))
     return found
+
+
+_NUMERAL_STEMS = (
+    ('одиннадцат', 11), ('двенадцат', 12), ('тринадцат', 13), ('четырнадцат', 14), ('пятнадцат', 15),
+    ('шестнадцат', 16), ('семнадцат', 17), ('восемнадцат', 18), ('девятнадцат', 19),
+    ('двадцат', 20), ('тридцат', 30), ('пятьдесят', 50), ('пятидесят', 50), ('шестьдесят', 60),
+    ('шестидесят', 60), ('семьдесят', 70), ('семидесят', 70), ('восемьдесят', 80), ('восьмидесят', 80),
+    ('двухсот', 200), ('трехсот', 300), ('четырехсот', 400), ('пятисот', 500), ('шестисот', 600),
+    ('семисот', 700), ('восьмисот', 800), ('девятисот', 900),
+)
+_NUMERAL_WORDS = {
+    'один': 1, 'одна': 1, 'одно': 1, 'одного': 1, 'одной': 1, 'одному': 1, 'одним': 1,
+    'два': 2, 'две': 2, 'двух': 2, 'двум': 2, 'двумя': 2, 'три': 3, 'трех': 3, 'трем': 3, 'тремя': 3,
+    'четыре': 4, 'четырех': 4, 'четырем': 4, 'пять': 5, 'пяти': 5, 'шесть': 6, 'шести': 6,
+    'семь': 7, 'семи': 7, 'восемь': 8, 'восьми': 8, 'девять': 9, 'девяти': 9, 'десять': 10, 'десяти': 10,
+    'сорок': 40, 'сорока': 40, 'девяносто': 90, 'девяноста': 90, 'сто': 100, 'ста': 100,
+    'двести': 200, 'триста': 300, 'четыреста': 400, 'пятьсот': 500, 'шестьсот': 600, 'семьсот': 700,
+    'восемьсот': 800, 'девятьсот': 900,
+}
+_SCALES = (('тысяч', 1_000), ('миллион', 1_000_000), ('миллиард', 1_000_000_000))
+_SPELLED_TOKEN = re.compile(r'\d+(?:[.,]\d+)?|[А-Яа-яЁё]+|[^\sА-Яа-яЁё\d]')
+
+
+def _numeral(word: str) -> int | None:
+    if word in _NUMERAL_WORDS:
+        return _NUMERAL_WORDS[word]
+    return next((value for stem, value in _NUMERAL_STEMS
+                 if word.startswith(stem) and len(word) - len(stem) <= 3), None)
+
+
+def _scale(word: str) -> int | None:
+    return next((value for stem, value in _SCALES if word.startswith(stem)), None)
+
+
+def spelled_numbers(text: str) -> set[str]:
+    """Amounts the law writes in words or with a scale word, as digits.
+
+    "от трехсот тысяч до семисот тысяч рублей" confirms 300000 and 700000,
+    "2,4 миллиона рублей" confirms 2400000, "312 тысяч" confirms 312000.
+    """
+    found, total, small, seen = set(), 0.0, 0.0, False
+
+    def flush():
+        nonlocal total, small, seen
+        if seen:
+            value = total + small
+            found.add(_normalize_number(f'{value:.6f}'.rstrip('0').rstrip('.')))
+        total, small, seen = 0.0, 0.0, False
+
+    for token in _SPELLED_TOKEN.findall(text.replace('ё', 'е').replace('Ё', 'Е')):
+        word = token.lower()
+        if token[0].isdigit():
+            flush()
+            small, seen = float(token.replace(',', '.')), True
+            continue
+        scale = _scale(word)
+        if scale and seen:
+            total += (small or 1) * scale
+            small = 0.0
+            continue
+        value = _numeral(word)
+        if value is None:
+            flush()
+            continue
+        if seen and small and value >= small:
+            flush()
+        small += value
+        seen = True
+    flush()
+    return found
+
+
+_REVISION_TALK = re.compile(r'(?:предыдущ|прошл)\w*\s+ответ|черновик|из\s+моего\s+ответа|проверк\w*\s+(?:чисел|ответа)',
+                            re.IGNORECASE)
+_AMOUNT = r'\d{1,3}(?:[   ]\d{3})+(?:[.,]\d+)?|\d+(?:[.,]\d+)?'
+_EQUATION = re.compile(r'((?:(?:' + _AMOUNT + r')\s*%?\s*[-+−×*/xх]\s*)+(?:' + _AMOUNT + r')\s*%?)\s*=\s*('
+                       + _AMOUNT + ')')
+_OPERAND = re.compile(r'(' + _AMOUNT + r')\s*(%?)|([-+−×*/xх])')
+
+
+def calculated_numbers(answer: str, known: set[str]) -> set[str]:
+    """Results of calculations shown in the answer whose arithmetic checks out.
+
+    Every operand must already be confirmed by the sources, the question or an
+    earlier checked result; "312 000 + 15% × 600 000 = 402 000" then confirms
+    402000 without trusting the model's arithmetic.
+    """
+    confirmed = set(known)
+    for match in _EQUATION.finditer(answer):
+        expression, ok = [], True
+        for number, percent, operator in _OPERAND.findall(match.group(1)):
+            if operator:
+                expression.append({'×': '*', 'x': '*', 'х': '*', '−': '-'}.get(operator, operator))
+                continue
+            value = _normalize_number(number)
+            if value not in confirmed and not (len(value.replace('.', '')) == 1 and not percent):
+                ok = False
+                break
+            expression.append(f'({value}/100)' if percent else value)
+        if not ok:
+            continue
+        try:
+            result = eval(''.join(expression), {'__builtins__': {}}, {})  # noqa: S307
+        except (SyntaxError, ZeroDivisionError):
+            continue
+        stated = float(_normalize_number(match.group(2)))
+        if abs(result - stated) <= max(1.0, abs(stated) * 1e-6):
+            confirmed.add(_normalize_number(match.group(2)))
+    return confirmed - set(known)
 
 
 def ungrounded_numbers(answer: str, sources: str) -> list[str]:
@@ -215,6 +346,7 @@ def ungrounded_numbers(answer: str, sources: str) -> list[str]:
     and phrases like "в 2 раза" are not legal facts the judge checks.
     """
     known = _numbers(sources)
+    known |= calculated_numbers(answer, known)
     missing = []
     for match in _NUMBER.finditer(answer):
         value = _normalize_number(match.group())
@@ -311,7 +443,7 @@ class ProseEngine:
                 for passage in sorted(selected, key=lambda p: p.start):
                     label = f'[{passage.locator}] ' if passage.locator else ''
                     pieces.append(label + passage.text.strip())
-                body = '\n…\n'.join(pieces)
+                body = law_outline(document.text) + '\n\nНайденные фрагменты:\n' + '\n…\n'.join(pieces)
             if size + len(body) > LAW_CONTEXT_CHARS and blocks:
                 continue
             blocks.append(f'=== {display_name(document)} ===\n{body}')
@@ -345,7 +477,7 @@ class ProseEngine:
         from legal_timeline import company_date_notes, law_change_notes, query_periods
 
         periods, _ = query_periods(query)
-        notes = []
+        notes, law_noted = [], False
         if not has_event_date(periods):
             return ''
         chosen = self._focus_company(query)
@@ -362,7 +494,13 @@ class ProseEngine:
             if changes:
                 notes.append(display_name(document) + ' (выгрузка '
                              + f'{document.snapshot_date:%d.%m.%Y}): ' + '; '.join(changes))
-        return '\n'.join([DATE_BRIEF_TITLE] + ['- ' + n for n in notes]) if notes else ''
+                law_noted = True
+        if not notes:
+            return ''
+        lines = [DATE_BRIEF_TITLE] + ['- ' + n for n in notes]
+        if law_noted:
+            lines.append(LAW_NOTES_SCOPE)
+        return '\n'.join(lines)
 
     def build_messages(self, query: Query, law_passages: list[Passage]) -> list[dict[str, str]]:
         company = '\n\n'.join(f'=== {display_name(d)} ===\n{d.text.strip()}' for d in self._company)
@@ -474,7 +612,8 @@ class ProseEngine:
                                                     {'role': 'user', 'content': note}], model_deadline)
                 second_missing, second_edition, second_contradiction = defects(second)
                 if (len(second_missing), second_edition, second_contradiction) < (len(missing), edition, contradiction) \
-                        and len(second_missing) <= len(missing) and second_contradiction <= contradiction:
+                        and len(second_missing) <= len(missing) and second_contradiction <= contradiction \
+                        and not _REVISION_TALK.search(second):
                     draft = second
             except Exception:
                 pass  # Keep the first draft: an answer beats no answer.
