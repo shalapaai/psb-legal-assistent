@@ -1,0 +1,81 @@
+{
+  "task": "D2-E1",
+  "passed": true,
+  "checked_at_utc": "2026-11-15T14:40:25.362891+00:00",
+  "artifact_sha256": "af4e6b5511bea002946ad3fea8ec636804c4887949fa8e8f3cf0df51ec6fa824",
+  "artifact_bytes": 97598,
+  "files": [
+    "legal_batch.py",
+    "legal_cache.py",
+    "legal_chunks.py",
+    "legal_client.py",
+    "legal_config.py",
+    "legal_contracts.py",
+    "legal_critic.py",
+    "legal_embeddings.py",
+    "legal_engine.py",
+    "legal_entities.py",
+    "legal_generation.py",
+    "legal_history.py",
+    "legal_loader.py",
+    "legal_observability.py",
+    "legal_policy.py",
+    "legal_prose.py",
+    "legal_render.py",
+    "legal_rerank.py",
+    "legal_retrieval.py",
+    "legal_search.py",
+    "legal_timeline.py",
+    "legal_validate.py",
+    "requirements.txt",
+    "solution.py"
+  ],
+  "uncompressed_bytes": 302066,
+  "runtime": {
+    "python": "3.12.14",
+    "user_site": false,
+    "packages": {
+      "anyio": "4.16.0",
+      "httpx": "0.28.1",
+      "httpcore": "1.0.9",
+      "h11": "0.16.0",
+      "idna": "3.20",
+      "certifi": "2026.10.23",
+      "typing_extensions": "4.16.0",
+      "pip": "25.0.1"
+    }
+  },
+  "runtime_outside_repository": true,
+  "isolated_python": true,
+  "working_directory_outside_payload": true,
+  "credentials_inherited": false,
+  "corpus_sha256": "cea8ef2c8f6c8b9f498efacf705b97bf3da53cc78f366f9b1fef7a6de66327e0",
+  "public_questions_sha256": "e922cee1e155ed23f9f1c8f9758e396ed0e72e4309343dffe33824139bbf1423",
+  "cases": [
+    {
+      "case": "public_demo",
+      "elapsed_seconds": 1.317,
+      "synthetic_model_requests": 18,
+      "rows": 18,
+      "all_ids_in_order": true,
+      "technical_errors": 0,
+      "max_answer_characters": 67,
+      "csv_sha256": "b6780fc6c3d716c8fb87c39caa77fd65358d62a05f4d6689f4941509bb8aaa1c"
+    },
+    {
+      "case": "csv_edges",
+      "elapsed_seconds": 1.167,
+      "synthetic_model_requests": 3,
+      "rows": 3,
+      "all_ids_in_order": true,
+      "technical_errors": 0,
+      "max_answer_characters": 67,
+      "csv_sha256": "c5357ef01d0a98e5015073605fd12e09d325f5e042bdb9ac51588766af9dc7a3"
+    }
+  ],
+  "proxy": "synthetic_loopback_only",
+  "live_model_called": false,
+  "legal_quality_evaluated": false,
+  "platform_submission_made": false,
+  "limits": "Size and tested CSV verified; hidden-N time/RAM and platform acceptance not measured."
+}
