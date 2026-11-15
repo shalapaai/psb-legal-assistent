@@ -27,6 +27,7 @@ import re
 import time
 
 from legal_contracts import AnswerStatus, Document, DocumentKind, MessageRole, Passage, Query
+from legal_render import concise_text
 
 
 MAX_ANSWER_CHARS = 9_500
@@ -233,6 +234,7 @@ def clean_answer(text: str) -> str:
     text = _MARKDOWN.sub('', text)
     text = re.sub(r'[ \t]+\n', '\n', text)
     text = re.sub(r'\n{3,}', '\n\n', text).strip()
+    text = concise_text(text)
     if len(text) > MAX_ANSWER_CHARS:
         cut = text[:MAX_ANSWER_CHARS]
         text = cut[:max(cut.rfind('. '), MAX_ANSWER_CHARS // 2) + 1].strip()
