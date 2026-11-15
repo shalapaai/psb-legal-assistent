@@ -12,7 +12,7 @@ from typing import Protocol
 from legal_contracts import (
     Answer, AnswerStatus, Document, Passage, Query, require_unique,
 )
-from legal_render import render_answer
+from legal_render import compact_answer, render_answer
 from legal_policy import (
     ANSWER_POLICY, TEMPORAL_POLICY, STRUCTURAL_POLICY, ROLE_POLICY, normalize_refusal_reason,
     preserve_confirmed_part, repair_messages, role_context, validate_repair_status,
@@ -62,8 +62,10 @@ out_of_scope — вежливо объясни границы юридическ
 из context. Не создавай sources, новые ID, URL, названия документов или цитаты:
 реальные основания и их подписи прикрепит сервер. missing_information описывает
 только пробелы, reason — только причину отказа, а не скрытые правовые рекомендации.
-Дай краткий ответ, желательно до 150 слов без потери оснований и оговорок.
-Списки шагов допустимы, когда они следуют из предоставленных положений.
+Начни с вывода, без общих предисловий и повторов одного факта в нескольких claims.
+Ориентир — 150 слов, но не сокращай ради него условия, исключения, основания и пробелы.
+Шаги процедуры и их последовательность называй только при подтверждении документами.
+Перечень согласующих и их сроков сам по себе не устанавливает порядок действий.
 Верни только JSON, без markdown-ограждений и другого текста. Ровно пять полей:
 {"status":"answered|partial|clarification|insufficient_evidence|refused_illegal|out_of_scope",
  "claims":[{"text":"Вывод","passage_ids":["ID из context"]}],
@@ -277,6 +279,7 @@ def generate_answer(
                 answer = confirmed_part(answer, flags, public_ok)
                 break
             answer = _without_unsupported_terms(preserve_confirmed_part(answer, repaired, flags), query)
+        answer = compact_answer(answer)
         return replace(answer, answer_text=render_answer(answer, documents, selected))
     except Exception:
         return _technical_error(query, "Не удалось подтвердить ответ по источникам.")
