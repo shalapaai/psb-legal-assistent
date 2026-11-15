@@ -11,8 +11,8 @@ around those two facts:
 * every prompt carries all company documents in full: they are short and full
   of cross-references (editions, supplementary agreements, compliance letters)
   that passage retrieval can split apart; laws come from retrieval;
-* a deterministic numeric check narrows evidence by contract and cited clause,
-  requests at most one regeneration and removes unsupported assertions;
+* a deterministic check finds numbers that appear neither in the sources nor
+  in the question, and one regeneration asks the model to fix them;
 * every failure degrades to a simpler answer, never to a service message.
 
 The structured pipeline (legal_engine/legal_generation) stays for the web UI,
@@ -27,8 +27,6 @@ import re
 import time
 
 from legal_contracts import AnswerStatus, Document, DocumentKind, MessageRole, Passage, Query
-from legal_entities import DocumentIdentityIndex
-from legal_validate import _calculated_rates, _duration_problem, _durations, source_facts
 
 
 MAX_ANSWER_CHARS = 9_500
@@ -104,7 +102,7 @@ SYSTEM_PROMPT = """Ты — юридический ассистент сотру
 Ответ: В базе знаний нет документов о пособиях по беременности и родам, поэтому ответить по документам я не могу. По памяти отвечать не буду, так как нормы могли измениться. Для ответа обратитесь в отдел кадров или к юристу.
 """
 
-REGENERATION_NOTE = """Проверка черновика: утверждения с числами {numbers} не подтверждены подходящим основанием. Перепиши ответ. Проверяй сумму, срок и контрагента по соответствующему документу и пункту. Вопрос и история не подтверждают условия документа. Сохрани подтверждённую часть ответа. Если число — результат расчёта, покажи расчёт из чисел документа. Если подтверждения нет — убери утверждение. Неверную предпосылку вопроса можно прямо опровергнуть.
+REGENERATION_NOTE = """Проверка черновика: числа {numbers} не найдены ни в документах из сообщения, ни в вопросе. Перепиши ответ. Оставь только числа, которые дословно есть в документах или в вопросе. Если число — результат расчёта, покажи расчёт из чисел документа. Если подтверждения нет — убери число.
 
 Черновик:
 {draft}"""
@@ -181,35 +179,6 @@ def clean_answer(text: str) -> str:
     return text
 
 
-def _prose_claims(text: str) -> list[str]:
-    """Split prose without breaking decimal numbers or citation abbreviations."""
-    boundaries = []
-    for match in re.finditer(r'[;!?]\s+|\.\s+|\n+|,\s+(?=(?:рост|пени|неустойк|штраф)\b)', text):
-        if match[0].startswith('.') and re.search(
-                r'(?:\b(?:п|пп|ст|ч|ред|г|ул|д|руб|млн)|\d)\.$', text[:match.start() + 1], re.I):
-            continue
-        boundaries.append(match.end())
-    claims, start = [], 0
-    for end in boundaries + [len(text)]:
-        claim = text[start:end].strip()
-        if claim:
-            claims.append(claim)
-        start = end
-    return claims
-
-
-def _refuted_number(claim: str, match: re.Match, query: Query) -> bool:
-    value = _normalize_number(match[0])
-    if value not in _numbers(query.question):
-        return False
-    before, after = claim[:match.start()], claim[match.end():]
-    before = re.split(r'[,;:]', before)[-1]
-    return bool(re.search(r'\b(?:а\s+не|вместо|не)\s*$', before, re.I)
-                or re.search(r'\b(?:не\s+подтвержд\w*|не\s+предусмотр\w*|нет)\b', after, re.I)
-                or re.search(r'\bне\s+подтвержд\w*\b', before, re.I)
-                or re.search(r'\bнет\s+документ\w*\b', before, re.I))
-
-
 class ProseEngine:
     """Answer one query with full company context plus retrieved laws."""
 
@@ -220,7 +189,6 @@ class ProseEngine:
         from legal_timeline import build_timeline
 
         self._documents = {d.document_id: d for d in documents}
-        self._identities = DocumentIdentityIndex(documents)
         self._relations = build_timeline(tuple(documents)).relations
         self._company = sorted((d for d in documents if d.kind is DocumentKind.COMPANY),
                                key=display_name)
@@ -394,90 +362,12 @@ class ProseEngine:
         quote = ' '.join(passage.text.split())[:600]
         return f'По базе знаний к вопросу относится положение — {where}: «{quote}».'
 
-    def _claim_support(self, draft: str, query: Query,
-                       law_passages: list[Passage]) -> tuple[list[str], list[str]]:
-        """Keep prose except for demonstrable numeric mismatches in its evidence."""
-        law_context, _ = self._law_context(law_passages)
-        asked = self._identities.resolve_query(query)
-        kept, problems = [], []
-        for claim in _prose_claims(draft):
-            identity = self._identities.resolve(claim)
-            conflict = identity.status == 'conflict'
-            selected = identity.document_ids if identity.status == 'exact' else ()
-            if asked.status == 'exact':
-                if selected and not set(selected) & set(asked.document_ids):
-                    conflict = True
-                elif not selected:
-                    selected = asked.document_ids
-            company = [d for d in self._company if not selected or d.document_id in selected]
-            evidence = '\n'.join(source_facts(d.text) for d in company)
-            if not selected:
-                evidence += '\n' + source_facts(law_context)
-            full_evidence = evidence
-            points = re.findall(r'(?<![\d.])\d+\.\d+(?![\d.])', claim) if re.search(r'\bп(?:п)?\.', claim) else []
-            if points:
-                clauses = []
-                for document in company:
-                    lines = document.text.splitlines()
-                    for index, line in enumerate(lines):
-                        if any(re.match(r'\s*' + re.escape(point) + r'[.\s)]', line) for point in points):
-                            end = index + 1
-                            while end < len(lines) and not re.match(r'\s*\d+[.)]', lines[end]):
-                                end += 1
-                            clauses.extend(lines[index:end])
-                if clauses:
-                    evidence = source_facts('\n'.join(clauses))
-            cited_laws = re.findall(r'\bст\.\s*(\d+(?:\.\d+)?)\s+([А-ЯЁ]{2,6})\s+РФ\b', claim)
-            for title, body in re.findall(r'=== ([^\n]+) ===\n(.*?)(?=\n\n=== |\Z)', law_context, re.S):
-                if any(re.search(r'\bСтатья\s+' + re.escape(article) + r'(?!\d|\.\d)', title, re.I)
-                       and code + ' РФ' in title for article, code in cited_laws):
-                    evidence += '\n' + source_facts(body)
-            known = _numbers(evidence + '\n' + self._today.strftime('%d.%m.%Y'))
-            known.update(_numbers('\n'.join(display_name(d) + '\n' + '\n'.join(d.text.splitlines()[:3])
-                                           for d in company)))
-            for citation in re.finditer(r'\([^)]*\)', claim):
-                if re.search(r'\b(?:пп?|ст|ч|ред)\.', citation[0]):
-                    known.update(_numbers(citation[0]) & _numbers(full_evidence))
-            calculated = _calculated_rates(claim, evidence, query)
-            known.update(str(value).rstrip('0').rstrip('.') if '.' in str(value) else str(value)
-                         for value in calculated)
-            if calculated:
-                known.update(_numbers(query.question))
-            calculation_periods = []
-            if re.search(r'\b(?:неустойк\w*|пен[яиюей]+)\b', claim, re.I) and '%' in evidence:
-                for period in re.finditer(r'\bза\s+(\d+)\s+(?:календарных\s+)?дн(?:ей|я)\b', claim, re.I):
-                    if (int(period[1]), 'day', '') in _durations(query.question):
-                        calculation_periods.append(period)
-                        known.add(period[1])
-            missing = []
-            for match in _NUMBER.finditer(claim):
-                value = _normalize_number(match[0])
-                if value in known or _refuted_number(claim, match, query):
-                    continue
-                before, after = claim[:match.start()], claim[match.end():]
-                if re.search(r'\bдоговор\w*\s+на\s*$', before, re.I) and value in _numbers(query.question):
-                    continue
-                if len(value) == 1 and not after.lstrip().startswith('%'):
-                    continue
-                missing.append(value)
-            if conflict and _NUMBER.search(claim):
-                missing.append('контрагент/договор')
-            refutes_duration = bool(re.search(r'\b(?:нельзя|не\s+допуска\w*|не\s+предусмотр\w*)\b', claim, re.I)) \
-                and _durations(claim) <= _durations(query.question)
-            duration_claim = claim
-            for period in reversed(calculation_periods):
-                duration_claim = duration_claim[:period.start()] + duration_claim[period.end():]
-            if not refutes_duration and _duration_problem(duration_claim, evidence, query):
-                missing.append('срок')
-            if missing:
-                problems.extend(missing)
-            else:
-                kept.append(claim)
-        return kept, list(dict.fromkeys(problems))
-
     def answer(self, query: Query, *, deadline: float | None = None) -> ProseAnswer:
         law_passages = self._law_passages_for(query, deadline)
         messages = self.build_messages(query, law_passages)
+        # Today's date lives in the system prompt; the prompt's style examples
+        # deliberately do not count as sources, so they cannot mask an invention.
+        sources = messages[1]['content'] + '\n' + self._today.strftime('%d.%m.%Y')
         model_deadline = None if deadline is None else deadline - FALLBACK_RESERVE_SECONDS
 
         def fallback():
@@ -498,22 +388,15 @@ class ProseEngine:
                 draft = self._generate(messages, model_deadline)
             except Exception:
                 return fallback()
-        kept, missing = self._claim_support(draft, query, law_passages)
+        missing = ungrounded_numbers(draft, sources)
         time_left = None if deadline is None else deadline - self._clock()
-        if missing and not expired() and (time_left is None or time_left > REGENERATION_RESERVE_SECONDS):
+        if missing and (time_left is None or time_left > REGENERATION_RESERVE_SECONDS):
             note = REGENERATION_NOTE.format(numbers=', '.join(missing), draft=draft)
             try:
                 second = self._generate(messages + [{'role': 'assistant', 'content': draft},
                                                     {'role': 'user', 'content': note}], model_deadline)
-                second_kept, second_missing = self._claim_support(second, query, law_passages)
-                if len(second_missing) < len(missing):
+                if len(ungrounded_numbers(second, sources)) < len(missing):
                     draft = second
-                    kept, missing = second_kept, second_missing
             except Exception:
-                pass
-        if missing:
-            kept = [claim for claim in kept if not re.fullmatch(r'(?:Да|Нет)[.!]?', claim, re.I)]
-            kept = [claim[:-1] + '.' if claim.endswith((',', ';')) else claim for claim in kept]
-        answer = ' '.join(kept) if missing else draft
-        return ProseAnswer(query.request_id, AnswerStatus.ANSWERED,
-                           answer or self._fallback(query, law_passages))
+                pass  # Keep the first draft: an answer beats no answer.
+        return ProseAnswer(query.request_id, AnswerStatus.ANSWERED, draft)
