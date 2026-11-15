@@ -23,6 +23,9 @@ else:
     from submission_rules import ROOT, SubmissionError
 
 
+PROSE_ANSWER = 'Синтетический ответ проверки упаковки, без юридического содержания.'
+
+
 class SyntheticProxy(BaseHTTPRequestHandler):
     """Return original context text, not a legal oracle or a live model."""
 
@@ -31,9 +34,14 @@ class SyntheticProxy(BaseHTTPRequestHandler):
             self.send_error(404)
             return
         request = json.loads(self.rfile.read(int(self.headers['Content-Length'])))
-        payload = json.loads(request['messages'][1]['content'])
         self.server.calls += 1
-        if 'claims' in payload:
+        try:
+            payload = json.loads(request['messages'][1]['content'])
+        except ValueError:
+            payload = None
+        if payload is None:
+            draft = PROSE_ANSWER
+        elif 'claims' in payload:
             draft = {'supported': [True] * len(payload['claims'])}
         elif payload['context']:
             passage = min(payload['context'], key=lambda item: len(item['text']))
@@ -44,7 +52,8 @@ class SyntheticProxy(BaseHTTPRequestHandler):
             draft = {'status': 'insufficient_evidence', 'claims': [],
                      'missing_information': ['Нет подходящего фрагмента.'],
                      'clarification_question': None, 'reason': None}
-        body = json.dumps({'choices': [{'message': {'content': json.dumps(draft)},
+        content = draft if isinstance(draft, str) else json.dumps(draft)
+        body = json.dumps({'choices': [{'message': {'content': content},
                                        'finish_reason': 'stop'}]}).encode()
         self.send_response(200)
         self.send_header('Content-Type', 'application/json')
@@ -73,6 +82,7 @@ def validate_csv(path: Path, ids: list[str]) -> dict:
         'Не удалось обработать запрос в пределах общего бюджета времени.',
         'Не удалось обработать запрос из-за технического сбоя.',
         'Технический результат: обработка запроса ещё не завершена.',
+        'По базе знаний к вопросу относится положение',
     )) for r in rows)
     if errors:
         raise SubmissionError('Batch silently returned technical errors')

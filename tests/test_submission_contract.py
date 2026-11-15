@@ -46,11 +46,39 @@ class SubmissionContractTests(unittest.TestCase):
                     ('1', 'Не удалось сформировать проверяемый ответ. Повторите запрос позже.'),
                     ('1', 'Не удалось завершить обработку запроса из-за технического сбоя.'),
                     ('1', 'Не удалось обработать запрос в пределах общего бюджета времени.'),
-                    ('1', 'Технический результат: обработка запроса ещё не завершена.')]:
+                    ('1', 'Технический результат: обработка запроса ещё не завершена.'),
+                    ('1', 'По базе знаний к вопросу относится положение — Договор, п. 3.1: «…».')]:
             with self.subTest(length=len(row)):
                 self.write([row])
                 with self.assertRaises(SubmissionError):
                     validate_csv(self.output, ['1'])
+
+    def test_synthetic_proxy_answers_prose_and_structured_prompts(self):
+        from http.server import ThreadingHTTPServer
+        from threading import Thread
+        import urllib.request
+        from scripts.submission_runtime import PROSE_ANSWER, SyntheticProxy
+
+        def ask(port, content):
+            body = json.dumps({'messages': [{'role': 'system', 'content': 's'},
+                                            {'role': 'user', 'content': content}]}).encode()
+            request = urllib.request.Request(f'http://127.0.0.1:{port}/v1/chat/completions', data=body,
+                                             headers={'Content-Type': 'application/json'})
+            return json.load(urllib.request.urlopen(request, timeout=5))['choices'][0]['message']['content']
+
+        with ThreadingHTTPServer(('127.0.0.1', 0), SyntheticProxy) as server:
+            server.calls = 0
+            thread = Thread(target=server.serve_forever, daemon=True)
+            thread.start()
+            try:
+                port = server.server_port
+                self.assertEqual(ask(port, 'ДОКУМЕНТЫ КОМПАНИИ\n\nВОПРОС\nКакая плата?'), PROSE_ANSWER)
+                structured = json.loads(ask(port, json.dumps({'context': []})))
+                self.assertEqual(structured['status'], 'insufficient_evidence')
+                self.assertEqual(server.calls, 2)
+            finally:
+                server.shutdown()
+                thread.join()
 
     def test_wrong_header_fails(self):
         self.write([('1', 'x')], ('answer', 'id'))
