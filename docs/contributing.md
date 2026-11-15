@@ -19,6 +19,11 @@
 `feat/core-contracts-d1-a1`. Типы: `feat`, `fix`, `test`, `docs`, `refactor`,
 `chore`, `ci`. Пример заголовка: `feat(core): добавлены общие контракты`.
 
+С D5-A1 функции заморожены: выбранный кандидат и настройки записаны в
+[final-configuration.md](decisions/final-configuration.md). В кандидата принимаются
+подтверждённые исправления по [release-checklist.md](release-checklist.md);
+новые функции и неподтверждённые optional-эксперименты откладываются.
+
 Используйте шаблон PR из `.github/pull_request_template.md`: ID задачи,
 конкретный результат, команды проверки, ограничения и проверяющий. При
 изменении общего формата обновите Python-типы, JSON-фикстуру и документацию
