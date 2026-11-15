@@ -11,7 +11,7 @@ from legal_contracts import AnswerStatus, DocumentKind, Message, MessageRole, Qu
 from legal_engine import RetrievalEngine
 from legal_generation import generate_answer
 from legal_loader import load_corpus
-from legal_prose import ProseEngine, clean_answer, display_name, ungrounded_numbers
+from legal_prose import ProseEngine, clean_answer, display_name, expand_legal_terms, ungrounded_numbers
 
 ROOT = Path(__file__).resolve().parents[1]
 
@@ -184,3 +184,33 @@ class ScoreRecoveryRegressionTests(unittest.TestCase):
 
 if __name__ == '__main__':
     unittest.main()
+
+
+class LegalTermsTests(unittest.TestCase):
+    @classmethod
+    def setUpClass(cls):
+        cls.corpus = load_corpus(ROOT / 'docs/materials')
+        cls.passages = chunk_documents(cls.corpus.documents)
+        cls.engine = ProseEngine(cls.corpus.documents, cls.passages, ScriptedClient(),
+                                 retrieval=RetrievalEngine(cls.corpus.documents, cls.passages, None),
+                                 today=date(2026, 11, 14))
+
+    def test_abbreviations_are_expanded_without_losing_the_question(self):
+        text = expand_legal_terms('Ставка НДС на УСН для IT-компании?')
+        self.assertTrue(text.startswith('Ставка НДС на УСН для IT-компании?'))
+        self.assertIn('упрощенную систему налогообложения', text)
+        self.assertIn('информационных технологий', text)
+        self.assertEqual(expand_legal_terms('Арендная плата?'), 'Арендная плата?')
+        self.assertEqual(expand_legal_terms('ДИВИДЕНДЫ'), 'ДИВИДЕНДЫ')
+
+    def law_prompt(self, question):
+        return self.engine.build_messages(Query('1', question),
+                                          self.engine._law_passages_for(Query('1', question), None))[1]['content']
+
+    def test_abbreviated_tax_questions_reach_the_right_clause(self):
+        self.assertIn('применяющие упрощенную систему налогообложения',
+                      self.law_prompt('Компания на УСН выбрала ставку НДС 5%. Какие условия?'))
+        self.assertIn('осуществляющих деятельность в области информационных технологий',
+                      self.law_prompt('Какая ставка налога на прибыль для IT-компаний?'))
+        self.assertIn('вывезенных в таможенной процедуре экспорта',
+                      self.law_prompt('По какой ставке НДС облагается экспорт товаров?'))
