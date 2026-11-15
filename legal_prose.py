@@ -31,8 +31,8 @@ from legal_contracts import AnswerStatus, Document, DocumentKind, MessageRole, P
 
 MAX_ANSWER_CHARS = 9_500
 MIN_GENERATION_TOKENS = 2_048
-LAW_CONTEXT_CHARS = 36_000
-FULL_LAW_DOCUMENT_CHARS = 16_000
+LAW_CONTEXT_CHARS = 140_000
+FULL_LAW_DOCUMENT_CHARS = 25_000
 LAW_PASSAGES_PER_QUERY = 10
 COMPANY_HITS_FOR_DATES = 3
 LAW_HITS_FOR_DATES = 3
@@ -225,6 +225,8 @@ class ProseEngine:
                                key=display_name)
         laws = [d for d in documents if d.kind is DocumentKind.LAW]
         law_ids = {d.document_id for d in laws}
+        self._whole_laws = [d.document_id for d in sorted(laws, key=display_name)
+                            if len(d.text) <= FULL_LAW_DOCUMENT_CHARS]
         company_ids = {d.document_id for d in self._company}
         self._law_index = SearchIndex(laws, [p for p in passages if p.document_id in law_ids]) \
             if laws else None
@@ -272,6 +274,8 @@ class ProseEngine:
         by_document: dict[str, list[Passage]] = {}
         for passage in passages:
             by_document.setdefault(passage.document_id, []).append(passage)
+        for document_id in self._whole_laws:
+            by_document.setdefault(document_id, [])
         blocks, size, shown = [], 0, {}
         for document_id, selected in by_document.items():
             document = self._documents[document_id]
