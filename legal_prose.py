@@ -69,6 +69,9 @@ REGENERATION_RESERVE_SECONDS = 45.0
 FALLBACK_RESERVE_SECONDS = 15.0
 FALLBACK_CANDIDATES = 5
 FALLBACK_MIN_WORDS = 6
+APPROVAL_TIMING_NOTE = ('Если документы не устанавливают общий график согласования, не утверждай, что '
+                        'отдельные проверки идут последовательно, параллельно или обязательно с разных дат. '
+                        'Назови подтверждённые сроки отдельных участников и отсутствие общего графика.')
 
 SYSTEM_PROMPT = """Ты — юридический ассистент сотрудников ООО «Меридиан». Отвечаешь на вопросы по базе знаний: внутренние документы компании (договоры, дополнительные соглашения, регламенты, письма, служебные записки) и выдержки из законов. Сегодня {today}.
 
@@ -123,6 +126,9 @@ NUMBERS_PROBLEM = ('числа {numbers} не найдены ни в докум�
                    'посчитать, и покажи его из чисел документа; иначе убери число.')
 EDITION_PROBLEM = ('в вопросе нет даты события, а черновик рассуждает о редакциях закона, датах изменений, '
                    'изменяющих законах или дате выгрузки. Убери эти рассуждения и ответь по тексту базы.')
+PERMISSION_PROBLEM = ('ответ начинается с «Да», но заканчивается выводом о запрете для ситуации из вопроса. '
+                      'Сверь общее правило и применимое исключение с документом. Дай один согласованный '
+                      'вывод для этой ситуации; сохрани подтверждённые условия и ссылку на норму.')
 _EDITION_REMARK = re.compile(
     r'Федеральн\w*\s+закон\w*\s+от\s+\d|выгрузк\w*|(?:прежн|предыдущ)\w*\s+редакци\w*'
     r'|редакци\w*,?\s+(?:изменённ|измененн|действующ)\w*\s+с\s+\d|изменен\w*\s+с\s+\d{1,2}\s+\w+\s+\d{4}'
@@ -137,6 +143,29 @@ def has_event_date(periods) -> bool:
 def unrequested_edition_remark(answer: str) -> bool:
     """A law-edition aside the question did not ask for: the judge cannot verify it."""
     return bool(_EDITION_REMARK.search(answer))
+
+
+def contradictory_permission(answer: str, question: str) -> bool:
+    """Narrow repair trigger, not a determination of what the law permits.
+
+    A positive permission question, an initial yes and an explicit concluding
+    prohibition reproduced a failure on an exception in article 70. Qualified
+    permissions and questions about prohibitions need no automatic rewrite.
+    """
+    if not re.match(r'^Да\b', answer, re.I):
+        return False
+    if not re.search(r'\b(?:можно|разрешает\s+ли|разрешено|допустимо)\b', question, re.I):
+        return False
+    if re.search(r'\b(?:не|нельзя|запрет\w*|запрещ\w*)\b', question, re.I):
+        return False
+    # Do not mistake quoted hypotheses or an intermediate exception for the
+    # answer's own conclusion. Require the prohibition in the final sentence.
+    plain = re.sub(r'«[^»]*»|"[^"]*"', '', answer)
+    conclusion = re.search(
+        r'\b(?:значит|поэтому|следовательно)\b[^.!?]{0,180}'
+        r'\b(?:нельзя|запрещено|недопустимо|не\s+(?:назначается|устанавливается|допускается))\b'
+        r'[^.!?]*[.!?]?\s*$', plain, re.I)
+    return bool(conclusion and not re.search(r'\b(?:если|без|когда|при)\b', conclusion.group(), re.I))
 
 _MARKDOWN = re.compile(r'\*\*|__|`+|^#{1,6}\s*', re.MULTILINE)
 _PREFIX = re.compile(r'^\s*(?:Ответ|Ассистент)\s*:\s*', re.IGNORECASE)
@@ -353,6 +382,9 @@ class ProseEngine:
             parts.append(brief)
         parts.append('ВОПРОС\n' + query.question)
         system = SYSTEM_PROMPT.replace('{today}', self._today.strftime('%d.%m.%Y'))
+        if re.search(r'\b(?:общ\w*|суммарн\w*|итогов\w*)\b', query.question, re.I) \
+                and re.search(r'согласовани\w*', query.question, re.I):
+            system += '\n\n' + APPROVAL_TIMING_NOTE
         return [{'role': 'system', 'content': system},
                 {'role': 'user', 'content': '\n\n'.join(parts)}]
 
@@ -427,20 +459,22 @@ class ProseEngine:
         def defects(text):
             numbers = ungrounded_numbers(text, sources)
             edition = not dated and unrequested_edition_remark(text)
-            return numbers, edition
+            contradiction = contradictory_permission(text, query.question)
+            return numbers, edition, contradiction
 
-        missing, edition = defects(draft)
+        missing, edition, contradiction = defects(draft)
         time_left = None if deadline is None else deadline - self._clock()
-        if (missing or edition) and (time_left is None or time_left > REGENERATION_RESERVE_SECONDS):
+        if (missing or edition or contradiction) and (time_left is None or time_left > REGENERATION_RESERVE_SECONDS):
             problems = ' '.join(([NUMBERS_PROBLEM.format(numbers=', '.join(missing))] if missing else [])
-                                + ([EDITION_PROBLEM] if edition else []))
+                                + ([EDITION_PROBLEM] if edition else [])
+                                + ([PERMISSION_PROBLEM] if contradiction else []))
             note = REGENERATION_NOTE.format(problems=problems, draft=draft)
             try:
                 second = self._generate(messages + [{'role': 'assistant', 'content': draft},
                                                     {'role': 'user', 'content': note}], model_deadline)
-                second_missing, second_edition = defects(second)
-                if (len(second_missing), second_edition) < (len(missing), edition) \
-                        and len(second_missing) <= len(missing):
+                second_missing, second_edition, second_contradiction = defects(second)
+                if (len(second_missing), second_edition, second_contradiction) < (len(missing), edition, contradiction) \
+                        and len(second_missing) <= len(missing) and second_contradiction <= contradiction:
                     draft = second
             except Exception:
                 pass  # Keep the first draft: an answer beats no answer.
