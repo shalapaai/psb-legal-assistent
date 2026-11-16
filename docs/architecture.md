@@ -14,11 +14,12 @@ Batch по умолчанию создаёт `ProseEngine` поверх `Retriev
 отдельных замечаний о редакциях и узкого признака противоречия D5-C1.
 При наличии времени разрешена одна перегенерация. Результат `ProseAnswer`
 записывается в CSV; структурный реестр источников для него не создаётся.
-Веб создаёт `RetrievalEngine` и использует `legal_engine.answer` с отобранным
-контекстом: claims, программные и смысловые проверки, renderer, `Answer.sources`.
-`ANSWER_MODE=structured` выбирает структурный путь для batch; веб эта переменная
-не переключает. Тексты и оценки режима prose не переносятся в веб как результаты
-его проверки. [Актуальные проверки](verification.md),
+Веб создаёт тот же `ProseEngine` и оборачивает его в `CitedProseEngine`
+(`legal_citations.py`): ссылки ответа на пункты, статьи и документы связываются
+с фрагментами базы, предложения группируются в claims, цитаты берутся из
+оригинала. Ответ без ссылок сохраняет текст модели со статусом out_of_scope или
+insufficient_evidence. `ANSWER_MODE=structured` выбирает структурный
+`RetrievalEngine` для batch и веба. [Актуальные проверки](verification.md),
 [историческая мотивация выбора prose](prose-answers.md).
 
 `Engine` — Python Protocol с методом `answer` для структурного пути.
@@ -32,8 +33,10 @@ flowchart LR
     Web[web/api] --> Q
     Q --> Batch[ProseEngine: batch по умолчанию]
     Batch --> Out[CSV: id,answer]
-    Q --> Engine[RetrievalEngine: веб / structured]
-    Engine --> A[Answer с утверждениями и источниками]
+    Batch --> Cite[CitedProseEngine: веб]
+    Cite --> A[Answer с утверждениями и источниками]
+    Q --> Engine[RetrievalEngine: structured]
+    Engine --> A
     A --> UI[frontend]
     Docs[Document] --> P[Passage]
     ZIP[Локальный ZIP из DATA_DIR] --> Docs

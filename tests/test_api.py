@@ -143,7 +143,7 @@ class ApiTests(unittest.TestCase):
         self.assertEqual(self.http.post('/api/questions', json=self.query.to_dict()).status_code, 503)
 
     def test_lifespan_builds_once_and_closes_shared_client(self):
-        with patch.dict(os.environ, {'LLM_BASE_URL': 'http://fixture.invalid/v1',
+        with patch.dict(os.environ, {'LLM_BASE_URL': 'http://fixture.invalid/v1', 'ANSWER_MODE': 'structured',
                                      'LLM_API_KEY': 'synthetic-test-value', 'LLM_MODEL': 'fixture'}, clear=True), \
                 patch('web.api.main.ProxyClient', return_value=self.completer), \
                 patch('web.api.main.load_corpus', wraps=load_corpus) as loader:
@@ -152,6 +152,28 @@ class ApiTests(unittest.TestCase):
                     self.assertEqual(http.post('/api/questions', json=self.query.to_dict()).status_code, 200)
                 self.assertEqual(loader.call_count, 1)
             self.assertEqual(self.completer.closed, 1)
+
+    def test_default_web_answer_uses_prose_and_links_cited_clause(self):
+        class ProseClient:
+            closed = 0
+
+            def complete(self, messages, *, deadline=None):
+                return SimpleNamespace(text='Арендодатель обязан обеспечить беспрепятственный доступ '
+                                            'транспорта (п. 4.3 договора аренды № А-08/2024).')
+
+            def close(self):
+                self.closed += 1
+
+        with patch.dict(os.environ, {'LLM_BASE_URL': 'http://fixture.invalid/v1',
+                                     'LLM_API_KEY': 'synthetic-test-value', 'LLM_MODEL': 'fixture'}, clear=True),                 patch('web.api.main.ProxyClient', return_value=ProseClient()):
+            with TestClient(create_app(data_dir=ROOT / 'docs/materials')) as http:
+                answer = http.post('/api/questions', json=self.query.to_dict()).json()
+                self.assertEqual(answer['status'], 'answered')
+                passage = http.get('/api/passages/' + answer['sources'][0]['passage_id']).json()
+                document = http.get('/api/documents/' + passage['document_id']).json()
+        self.assertTrue(passage['locator'].endswith('п. 4.3'))
+        self.assertIn(answer['sources'][0]['quote'], passage['text'])
+        self.assertEqual(document['title'], 'Договор аренды А-08/2024 Северный Склад')
 
     def test_unexpanded_env_names_do_not_abort_unconfigured_web(self):
         names = ('LLM_BASE_URL', 'OPENAI_BASE_URL', 'BASE_URL', 'LLM_API_KEY',

@@ -17,6 +17,7 @@ from starlette.concurrency import run_in_threadpool
 from starlette.exceptions import HTTPException as StarletteHTTPException
 
 from legal_chunks import chunk_documents
+from legal_citations import CitedProseEngine, source_title
 from legal_client import ProxyClient
 from legal_config import Settings
 from legal_contracts import (
@@ -25,6 +26,7 @@ from legal_contracts import (
 )
 from legal_engine import Engine, RetrievalEngine
 from legal_loader import load_corpus
+from legal_prose import ProseEngine
 from legal_render import render_answer
 from legal_timeline import temporal_context
 from legal_validate import validate_answer
@@ -95,6 +97,19 @@ class ApiService:
             return replace(result, answer_text=render_answer(result, {}, {}))
 
 
+def answer_engine(documents: Sequence[Document], passages: Sequence[Passage], client,
+                  settings: Settings) -> Engine:
+    engine = RetrievalEngine(documents, passages, client, top_k=settings.top_k)
+    if settings.answer_mode != 'prose':
+        return engine
+    prose = ProseEngine(documents, passages, client, retrieval=engine, max_tokens=settings.max_tokens)
+    return CitedProseEngine(prose, documents, passages)
+
+
+def web_documents(documents: Sequence[Document]) -> tuple[Document, ...]:
+    return tuple(replace(d, title=source_title(d)) for d in documents)
+
+
 def create_app(service: ApiService | None = None, *, data_dir: Path | None = None,
                static_dir: Path | None = None) -> FastAPI:
     @asynccontextmanager
@@ -113,8 +128,8 @@ def create_app(service: ApiService | None = None, *, data_dir: Path | None = Non
                     if any(os.environ.get(name, '').strip() not in {'', name} for name in names):
                         settings = Settings.from_env()
                         client = ProxyClient(settings)
-                        engine = RetrievalEngine(corpus.documents, passages, client, top_k=settings.top_k)
-                    app.state.service = ApiService(corpus.documents, passages, engine)
+                        engine = answer_engine(corpus.documents, passages, client, settings)
+                    app.state.service = ApiService(web_documents(corpus.documents), passages, engine)
                 except Exception:
                     raise RuntimeError('API startup failed: check corpus and proxy configuration.') from None
             yield
