@@ -46,6 +46,25 @@ test('documents are grouped, readable in full and addressable by URL', async ({ 
   await expect(page.getByRole('heading', { name: 'База документов' })).toHaveCount(0)
 })
 
+test('the list is searched by title, number and article', async ({ page }) => {
+  await stub(page)
+  await page.goto('/#/documents')
+  const links = page.getByRole('region').getByRole('link')
+  await expect(links).toHaveCount(3)
+  const search = page.getByRole('searchbox', { name: 'Поиск по названию документа' })
+  await search.fill('п-17')
+  await expect(links).toHaveCount(1)
+  await expect(links.first()).toContainText('Договор поставки')
+  await search.fill('ст. 70')
+  await expect(links).toHaveText([/ТК РФ, ст. 70/])
+  await search.fill('регламент 2023')
+  await expect(links).toHaveCount(1)
+  await search.fill('несуществующий')
+  await expect(page.getByRole('status')).toContainText('Ничего не найдено')
+  await search.fill('')
+  await expect(links).toHaveCount(3)
+})
+
 test('an unreachable list and an unknown document offer a retry', async ({ page }) => {
   let failing = true
   await page.route('**/api/documents', route => failing
@@ -77,7 +96,7 @@ test('the event date goes into the Query, is shown with the question and is clea
   expect(queries[0].event_date).toBeNull()
   await expect(page.locator('.user-message small')).toHaveCount(0)
 
-  await page.getByLabel('Дата события').fill('2024-08-15')
+  await page.getByLabel('Дата события').fill('15.08.2024')
   await question.fill('А по регламенту?')
   await page.getByRole('button', { name: 'Отправить вопрос', exact: true }).click()
   await expect(page.getByRole('article')).toHaveCount(2)

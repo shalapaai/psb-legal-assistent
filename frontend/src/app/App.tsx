@@ -14,6 +14,9 @@ import type { Answer, Query } from '../shared/contracts'
 import { Library } from '../features/library/Library'
 import { useDocumentList } from '../features/library/useDocumentList'
 import { useServiceStatus } from '../features/service/useServiceStatus'
+import { DatePicker } from '../shared/ui/DatePicker'
+import { Select } from '../shared/ui/Select'
+import type { SelectGroup } from '../shared/ui/Select'
 import { formatSourceDate } from '../features/sources/SourceApplicability'
 import { useViewport } from './useViewport'
 
@@ -41,6 +44,11 @@ export function App() {
   const [scope, setScope] = useState('')
   const documents = useDocumentList()
   const [service, recheck] = useServiceStatus()
+  const scopeGroups: SelectGroup[] = [
+    { options: [{ value: '', label: 'Вся база документов' }] },
+    { label: 'Документы компании', options: documents.filter(item => item.kind === 'company').map(item => ({ value: item.document_id, label: item.title })) },
+    { label: 'Законы', options: documents.filter(item => item.kind === 'law').map(item => ({ value: item.document_id, label: item.title })) },
+  ].filter(group => group.options.length > 0)
   const [library, setLibrary] = useState(readRoute)
   const [source, setSource] = useState<{ reference: SourceReference; trigger: HTMLElement; query: Query; answer: Answer } | null>(null)
   const chat = useChat(scenario)
@@ -214,16 +222,10 @@ export function App() {
           }} />
         <div className="composer-bottom">
           {apiMode === 'live' && <div className="composer-options">
-            <label className="option"><span>Где искать</span>
-              <select value={scope} onChange={event => setScope(event.target.value)}>
-                <option value="">Вся база документов</option>
-                {(['company', 'law'] as const).map(kind => <optgroup key={kind} label={kind === 'company' ? 'Документы компании' : 'Законы'}>
-                  {documents.filter(item => item.kind === kind).map(item => <option key={item.document_id} value={item.document_id}>{item.title}</option>)}
-                </optgroup>)}
-              </select></label>
-            <label className="option"><span>Дата события</span>
-              <input type="date" value={eventDate} min="2000-01-01" max="2099-12-31" onChange={event => setEventDate(event.target.value)} /></label>
-            {eventDate && <button type="button" className="text-action" onClick={() => setEventDate('')}>Сбросить дату</button>}
+            <div className="option"><span className="option-label" id="scope-label">Где искать</span>
+              <Select labelledBy="scope-label" value={scope} onChange={setScope} groups={scopeGroups} /></div>
+            <div className="option"><label className="option-label" htmlFor="event-date">Дата события</label>
+              <DatePicker inputId="event-date" value={eventDate} onChange={setEventDate} /></div>
           </div>}
           <button className="send-button" type="submit" disabled={!draft.trim() || chat.pending || service === 'no-model'} aria-label="Отправить вопрос">
             <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">

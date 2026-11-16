@@ -29,18 +29,32 @@ function details(document: DocumentSummary): string {
     .filter(Boolean).join(' · ')
 }
 
+function normalize(value: string): string {
+  return value.toLowerCase().replaceAll('ё', 'е')
+}
+
+function matches(item: DocumentSummary, query: string): boolean {
+  const haystack = normalize(`${item.title} ${details(item)}`)
+  return normalize(query).split(/\s+/).filter(Boolean).every(word => haystack.includes(word))
+}
+
 function List() {
   const [attempt, setAttempt] = useState(0)
+  const [query, setQuery] = useState('')
   const list = useLoaded(loadDocumentList, 'list', attempt)
   if (list.status === 'loading') return <p className="library-state" role="status">Загружаем список документов…</p>
   if (list.status === 'error') return <Failure what="список документов" retry={() => setAttempt(n => n + 1)} />
+  const found = list.value.filter(item => matches(item, query))
   const groups: [string, DocumentSummary[]][] = [
-    ['Документы компании', list.value.filter(item => item.kind === 'company')],
-    ['Законы', list.value.filter(item => item.kind === 'law')],
+    ['Документы компании', found.filter(item => item.kind === 'company')],
+    ['Законы', found.filter(item => item.kind === 'law')],
   ]
   return <>
     <h2>База документов</h2>
     <p className="library-lead">Всё, на что опирается ассистент. Откройте документ, чтобы прочитать его целиком.</p>
+    <input className="library-search" type="search" value={query} onChange={event => setQuery(event.target.value)}
+      placeholder="Найти документ: номер, название, статья" aria-label="Поиск по названию документа" autoComplete="off" />
+    {found.length === 0 && <p className="library-state" role="status">Ничего не найдено. Попробуйте часть названия или номер, например «П-17» или «ст. 70».</p>}
     {groups.map(([title, items]) => items.length > 0 && <section key={title} className="library-group" aria-label={title}>
       <h3>{title} <span>{items.length}</span></h3>
       <ul>{items.map(item => <li key={item.document_id}>
