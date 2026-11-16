@@ -80,12 +80,15 @@ export function applicabilityMatters(document: Document, state: ContextState): b
 }
 
 export function SourceDates({ document, compact = false }: { document: Document; compact?: boolean }) {
+  const rows: [string, string | null][] = [
+    ['Редакция', document.version_label ?? (compact ? null : 'Редакция не обозначена')],
+    ['Дата подписания', document.signed_at ? formatSourceDate(document.signed_at) : compact ? null : 'Не установлена'],
+    ['Начало действия', document.valid_from ? formatSourceDate(document.valid_from) : compact ? null : 'Не установлена'],
+    ['Окончание действия', document.valid_to ? formatSourceDate(document.valid_to) + ' (не включая дату)' : compact ? null : 'Не установлена'],
+    ['Дата выгрузки', document.snapshot_date ? formatSourceDate(document.snapshot_date) : compact ? null : 'Не установлена'],
+  ]
   return <dl className={compact ? 'source-dates' : 'document-metadata'}>
-    <div><dt>Редакция</dt><dd>{document.version_label ?? 'Редакция не обозначена'}</dd></div>
-    <div><dt>Дата подписания</dt><dd>{formatSourceDate(document.signed_at)}</dd></div>
-    <div><dt>Начало действия</dt><dd>{formatSourceDate(document.valid_from)}</dd></div>
-    <div><dt>Окончание действия</dt><dd>{formatSourceDate(document.valid_to)}{document.valid_to && ' (не включая дату)'}</dd></div>
-    <div><dt>Дата выгрузки</dt><dd>{formatSourceDate(document.snapshot_date)}</dd></div>
+    {rows.filter(([, value]) => value !== null).map(([label, value]) => <div key={label}><dt>{label}</dt><dd>{value}</dd></div>)}
   </dl>
 }
 

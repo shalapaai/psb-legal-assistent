@@ -91,9 +91,9 @@ h1 { margin: 7px 0 0; font-size: 18px; font-weight: 550; letter-spacing: -.35px;
 .source-card { border: 1px solid #dde3d6; border-radius: 6px; margin: 7px 0; background: #fffefa; }
 .source-toggle { border: 0; background: none; padding: 14px; width: 100%; display: flex; align-items: center; gap: 13px; text-align: left; }
 .source-toggle:hover { background: #f4f6ef; }
-.source-number { border: 1px solid #dce4d3; background: #f1f5ec; color: #71855e; min-width: 24px; height: 28px; display: grid; place-items: center; border-radius: 4px; font-size: 10px; }
-.source-title { min-width: 0; flex: 1; font-size: 12px; font-weight: 550; line-height: 1.6; }
-.source-title small { display: block; margin-top: 2px; font-size: 11px; font-weight: 400; color: #657554; }
+.source-number { flex: none; min-width: 14px; color: #6b7570; font-size: 13px; line-height: 1.5; font-variant-numeric: tabular-nums; }
+.source-title { min-width: 0; flex: 1; font-size: 14px; font-weight: 600; line-height: 1.5; }
+.source-title small { display: block; margin-top: 2px; font-size: 12px; font-weight: 400; color: #5d6964; }
 .source-chevron { color: #98a48c; font-size: 17px; }
 .source-card blockquote { margin: 0 17px 17px 51px; border-left: 2px solid #bdcdaf; padding: 5px 0 5px 13px; color: #3f5247; font-size: 12.5px; white-space: pre-wrap; line-height: 1.9; }
 .text-action { border: 0; background: none; padding: 5px 0; font-size: 12px; font-weight: 550; color: #4f7755; text-align: left; }
@@ -213,14 +213,14 @@ h1 { margin: 7px 0 0; font-size: 18px; font-weight: 550; letter-spacing: -.35px;
 .example-card { width: 100%; padding: 12px 16px; border: 1px solid #e3e6e2; border-radius: 8px; background: #fff; text-align: left; font-size: 14px; line-height: 1.5; color: #2b3a42; }
 .example-card:not(:disabled):hover { border-color: #c4cdc6; background: #f6f8f6; }
 .example-card:disabled { opacity: .55; }
-.source-head { display: flex; align-items: flex-start; gap: 13px; padding: 14px 14px 8px; }
+.source-head { display: flex; align-items: baseline; gap: 10px; padding: 14px 16px 8px; }
 .source-head .source-title small { margin-top: 3px; }
-.source-card blockquote { margin: 0 17px 10px 51px; }
+.source-card blockquote { margin: 0 16px 10px 40px; }
 .plain-answer { white-space: pre-wrap; }
 @media (max-width: 640px) {
   .example-card { padding: 11px 14px; font-size: 12px; }
   .source-head { gap: 9px; padding: 12px 12px 6px; }
-  .source-card blockquote { margin-left: 45px; }
+  .source-card blockquote { margin-left: 34px; }
 }
 .sources .source-applicability h3 { text-transform: none; letter-spacing: normal; font-size: 12px; margin: 0 0 4px; }
 .composer:has(textarea:focus-visible) { outline: 3px solid #b3602b; outline-offset: 3px; }
