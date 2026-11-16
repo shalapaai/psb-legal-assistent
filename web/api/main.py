@@ -99,11 +99,17 @@ class ApiService:
 
 def answer_engine(documents: Sequence[Document], passages: Sequence[Passage], client,
                   settings: Settings) -> Engine:
-    engine = RetrievalEngine(documents, passages, client, top_k=settings.top_k)
+    def retrieval(selected_documents, selected_passages):
+        return RetrievalEngine(selected_documents, selected_passages, client, top_k=settings.top_k)
+
+    def prose(selected_documents, selected_passages):
+        return ProseEngine(selected_documents, selected_passages, client,
+                           retrieval=retrieval(selected_documents, selected_passages),
+                           max_tokens=settings.max_tokens)
+
     if settings.answer_mode != 'prose':
-        return engine
-    prose = ProseEngine(documents, passages, client, retrieval=engine, max_tokens=settings.max_tokens)
-    return CitedProseEngine(prose, documents, passages)
+        return retrieval(documents, passages)
+    return CitedProseEngine(prose(documents, passages), documents, passages, scoped=prose)
 
 
 def web_documents(documents: Sequence[Document]) -> tuple[Document, ...]:

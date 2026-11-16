@@ -1,6 +1,7 @@
-from collections.abc import Sequence
+from collections.abc import Callable, Sequence
 from dataclasses import dataclass, replace
 import re
+from threading import Lock
 
 from legal_contracts import (
     Answer, AnswerStatus, Claim, Document, DocumentKind, Evidence, Passage, Query,
@@ -11,6 +12,7 @@ from legal_search import SearchIndex, tokenize
 
 MIN_PASSAGE_WORDS = 6
 MAX_SOURCES_PER_SENTENCE = 3
+MAX_SCOPED_ENGINES = 64
 SHORT_QUOTE_CHARS = 500
 QUOTE_LINES = 2
 TECHNICAL_REASON = 'Модель не ответила вовремя. Вопрос сохранён — повторите его.'
@@ -317,9 +319,29 @@ class CitationLinker:
 
 
 class CitedProseEngine:
-    def __init__(self, engine, documents: Sequence[Document], passages: Sequence[Passage]):
+    def __init__(self, engine, documents: Sequence[Document], passages: Sequence[Passage],
+                 scoped: Callable[[tuple[Document, ...], tuple[Passage, ...]], object] | None = None):
         self._engine = engine
+        self._documents = tuple(documents)
+        self._passages = tuple(passages)
         self._linker = CitationLinker(documents, passages)
+        self._scoped = scoped
+        self._scoped_engines: dict[frozenset[str], tuple[object, CitationLinker]] = {}
+        self._lock = Lock()
+
+    def _for(self, query: Query):
+        if not query.document_ids or self._scoped is None:
+            return self._engine, self._linker
+        key = frozenset(query.document_ids)
+        with self._lock:
+            if key not in self._scoped_engines:
+                if len(self._scoped_engines) >= MAX_SCOPED_ENGINES:
+                    self._scoped_engines.clear()
+                documents = tuple(d for d in self._documents if d.document_id in key)
+                passages = tuple(p for p in self._passages if p.document_id in key)
+                self._scoped_engines[key] = (self._scoped(documents, passages),
+                                             CitationLinker(documents, passages))
+            return self._scoped_engines[key]
 
     @staticmethod
     def _with_event_date(query: Query) -> Query:
@@ -331,10 +353,11 @@ class CitedProseEngine:
         return replace(query, question=f'{query.question}\nДата события: {written}.')
 
     def answer(self, query: Query, *, deadline: float | None = None) -> Answer:
-        result = self._engine.answer(self._with_event_date(query), deadline=deadline)
+        engine, linker = self._for(query)
+        result = engine.answer(self._with_event_date(query), deadline=deadline)
         if result.request_id != query.request_id:
             raise ValueError('Ответ относится к другому запросу')
         if result.status is AnswerStatus.TECHNICAL_ERROR:
             return Answer(query.request_id, AnswerStatus.TECHNICAL_ERROR, TECHNICAL_REASON,
                           reason=TECHNICAL_REASON)
-        return self._linker.answer(query.request_id, result.answer_text)
+        return linker.answer(query.request_id, result.answer_text)

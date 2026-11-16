@@ -114,6 +114,31 @@ class CitedProseEngineTests(unittest.TestCase):
         self.assertEqual(seen, ['Нужно ли одобрение?\nДата события: 15.08.2024.',
                                 'Нужно ли одобрение 15.08.2024?', 'Нужно ли одобрение?'])
 
+    def test_document_selection_gets_its_own_engine_and_links_only_inside_it(self):
+        corpus = load_corpus(ROOT / 'docs/materials')
+        passages = chunk_documents(corpus.documents)
+        lease = next(d for d in corpus.documents if 'А-08' in d.source_name)
+        built = []
+
+        class Reply:
+            def __init__(self, text):
+                self.text = text
+
+            def answer(self, query, *, deadline=None):
+                return ProseAnswer(query.request_id, AnswerStatus.ANSWERED, self.text)
+
+        def scoped(documents, selected):
+            built.append({d.document_id for d in documents})
+            return Reply('Арендная плата — 450 000 рублей (п. 3.1 договора аренды № А-08/2024).')
+
+        engine = CitedProseEngine(Reply('Общий ответ.'), corpus.documents, passages, scoped=scoped)
+        query = Query('q-7', 'Какая арендная плата?', document_ids=(lease.document_id,))
+        first = engine.answer(query)
+        engine.answer(query)
+        self.assertEqual(built, [{lease.document_id}])
+        self.assertEqual({s.document_id for s in first.sources}, {lease.document_id})
+        self.assertIs(engine.answer(Query('q-8', 'Вопрос')).status, AnswerStatus.INSUFFICIENT_EVIDENCE)
+
     def test_answer_for_another_request_is_rejected(self):
         class Wrong:
             def answer(self, query, *, deadline=None):
