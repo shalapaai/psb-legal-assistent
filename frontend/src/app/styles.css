@@ -225,3 +225,15 @@ h1 { margin: 7px 0 0; font-size: 18px; font-weight: 550; letter-spacing: -.35px;
 .sources .source-applicability h3 { text-transform: none; letter-spacing: normal; font-size: 12px; margin: 0 0 4px; }
 .composer:has(textarea:focus-visible) { outline: 3px solid #b3602b; outline-offset: 3px; }
 .app-shell[data-compact-height] .chat-history, .app-shell[data-compact-height] .sidebar .topbar { display: none; }
+.library-link { display: block; margin-top: 6px; padding: 10px 14px; border-radius: 9px; font-size: 13px; text-decoration: none; color: #2b3a42; }
+.library-link:hover { background: #e7ece6; }
+.library-link[aria-current] { background: #e1e8e0; font-weight: 600; }
+.user-message small { display: block; margin-top: 6px; font-size: 12px; color: #5d6964; }
+.composer-bottom { gap: 14px; }
+.event-date { display: flex; align-items: center; gap: 8px; font-size: 12px; color: #5d6964; }
+.event-date input { font: inherit; font-size: 13px; color: #1f2b33; border: 1px solid #dde2de; border-radius: 6px; padding: 5px 8px; background: #fff; min-height: 34px; }
+.event-date input:focus-visible { outline-offset: 2px; }
+@media (max-width: 640px) {
+  .event-date span { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0, 0, 0, 0); white-space: nowrap; }
+  .event-date input { min-height: 44px; }
+}

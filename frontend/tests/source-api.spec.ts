@@ -34,7 +34,7 @@ async function wire(page: Page, fixture: ReturnType<typeof inputs>, documents: s
 }
 async function ask(page: Page) {
   await page.goto('/')
-  await page.getByRole('textbox').fill('Проверить условия по HTTP-источнику')
+  await page.getByRole('textbox', { name: 'Ваш юридический вопрос' }).fill('Проверить условия по HTTP-источнику')
   await page.getByRole('button', { name: 'Отправить вопрос', exact: true }).click()
   await expect(page.getByRole('article')).toBeVisible()
 }
@@ -49,7 +49,7 @@ test('HTTP metadata, full original and sources load once per document', async ({
   await ask(page)
   await expect(page.locator('.source-title').first()).toContainText(fixture.document.version_label)
   await expect(page.locator('.source-title').first()).not.toContainText('Редакция Редакция')
-  await page.getByRole('textbox').fill('Черновик следующего вопроса')
+  await page.getByRole('textbox', { name: 'Ваш юридический вопрос' }).fill('Черновик следующего вопроса')
   const trigger = page.getByRole('button', { name: 'Показать основание 2' })
   await trigger.click()
   const panel = page.getByRole('dialog')
@@ -63,7 +63,7 @@ test('HTTP metadata, full original and sources load once per document', async ({
   await expect(panel.locator('.document-applicability')).toContainText(fixture.document.applicability)
   await page.keyboard.press('Escape')
   await expect(trigger).toBeFocused()
-  await expect(page.getByRole('textbox')).toHaveValue('Черновик следующего вопроса')
+  await expect(page.getByRole('textbox', { name: 'Ваш юридический вопрос' })).toHaveValue('Черновик следующего вопроса')
   expect(requests).toHaveLength(1)
 })
 
@@ -110,7 +110,7 @@ test('bad HTTP date on a later answer cannot crash the viewer or overwrite old s
   await wire(page, fixture, requests)
   await ask(page)
   fixture.document.valid_from = '2025-02-31'
-  await page.getByRole('textbox').fill('Следующий вопрос')
+  await page.getByRole('textbox', { name: 'Ваш юридический вопрос' }).fill('Следующий вопрос')
   await page.getByRole('button', { name: 'Отправить вопрос', exact: true }).click()
   await expect(page.getByRole('article').last().getByRole('heading', { name: 'Не удалось получить ответ' })).toBeVisible()
   await expect(page.getByRole('article').last().locator('.sources')).toHaveCount(0)

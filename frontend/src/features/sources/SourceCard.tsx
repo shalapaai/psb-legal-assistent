@@ -4,7 +4,7 @@ import { resolveSource, type SourceReference } from './resolveSource'
 import { SourceApplicability, applicabilityMatters } from './SourceApplicability'
 import type { ContextState } from './useSourceContext'
 
-export function documentKind(document: Document): string {
+export function documentKind(document: Pick<Document, 'kind' | 'title'>): string {
   if (document.kind === 'law') return 'Закон'
   const title = document.title.trim()
   if (/^доп/i.test(title)) return 'Доп. соглашение'

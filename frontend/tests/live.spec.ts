@@ -29,7 +29,7 @@ async function sources(page: Page, missing = false) {
 }
 
 async function submit(page: Page, question = 'Свободный вопрос для API') {
-  await page.getByRole('textbox').fill(question)
+  await page.getByRole('textbox', { name: 'Ваш юридический вопрос' }).fill(question)
   await page.getByRole('button', { name: 'Отправить вопрос', exact: true }).click()
 }
 

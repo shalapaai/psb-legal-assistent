@@ -5,7 +5,7 @@ import { settleScroll } from './helpers/scroll'
 
 async function ask(page: Page, question: string): Promise<Answer> {
   const response = page.waitForResponse(r => r.url().endsWith('/api/questions') && r.request().method() === 'POST')
-  await page.getByRole('textbox').fill(question)
+  await page.getByRole('textbox', { name: 'Ваш юридический вопрос' }).fill(question)
   await page.getByRole('button', { name: 'Отправить вопрос', exact: true }).click()
   return (await response).json()
 }
@@ -33,7 +33,7 @@ test('real engine: answer → original → follow-up → failure → retry → n
   expect(document.title).toContain('П-17/2024')
   expect(Array.from(document.text).slice(passage.start, passage.end).join('')).toBe(passage.text)
   expect(passage.text).toContain(source.quote)
-  await page.getByRole('textbox').fill('Сохранённый черновик')
+  await page.getByRole('textbox', { name: 'Ваш юридический вопрос' }).fill('Сохранённый черновик')
   const trigger = page.getByRole('button', { name: 'Показать основание 1', exact: true })
   await trigger.click()
   const panel = page.getByRole('dialog')
@@ -59,10 +59,10 @@ test('real engine: answer → original → follow-up → failure → retry → n
   await page.getByRole('button', { name: 'Закрыть документ' }).click()
   await expect(panel).not.toBeVisible()
   await expect(trigger).toBeFocused()
-  await expect(page.getByRole('textbox')).toHaveValue('Сохранённый черновик')
+  await expect(page.getByRole('textbox', { name: 'Ваш юридический вопрос' })).toHaveValue('Сохранённый черновик')
   expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth)).toBe(true)
 
-  await page.getByRole('textbox').fill('')
+  await page.getByRole('textbox', { name: 'Ваш юридический вопрос' }).fill('')
   const followUp = await ask(page, 'А какая приёмка по качеству по П-17/2024?')
   expect(followUp.status).toBe('answered')
   expect(queries[1].history.map(m => m.role)).toEqual(['user', 'assistant'])
@@ -136,7 +136,7 @@ test('real corpus: a long tax article stays exact and scrolls by keyboard indepe
   const document = await (await request.get('/api/documents/' + source.document_id)).json()
   expect(document.kind).toBe('law')
   expect(Array.from(document.text).length).toBeGreaterThan(90_000)
-  await page.getByRole('textbox').fill('Следующий вопрос сохранён')
+  await page.getByRole('textbox', { name: 'Ваш юридический вопрос' }).fill('Следующий вопрос сохранён')
   const trigger = page.getByRole('button', { name: 'Показать основание 1', exact: true })
   await trigger.press('Enter')
   const panel = page.getByRole('dialog'), scroll = panel.locator('.document-scroll')
@@ -167,6 +167,6 @@ test('real corpus: a long tax article stays exact and scrolls by keyboard indepe
   await page.evaluate(() => document.getElementById('synthetic-test-label')?.remove())
   await scroll.press('Escape')
   await expect(trigger).toBeFocused()
-  await expect(page.getByRole('textbox')).toHaveValue('Следующий вопрос сохранён')
+  await expect(page.getByRole('textbox', { name: 'Ваш юридический вопрос' })).toHaveValue('Следующий вопрос сохранён')
   expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth && scrollY === 0)).toBe(true)
 })

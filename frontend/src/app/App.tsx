@@ -11,7 +11,15 @@ import { DocumentViewer } from '../features/document-viewer/DocumentViewer'
 import type { SourceReference } from '../features/sources/resolveSource'
 import { useSourceContexts } from '../features/sources/useSourceContext'
 import type { Answer, Query } from '../shared/contracts'
+import { Library } from '../features/library/Library'
+import { formatSourceDate } from '../features/sources/SourceApplicability'
 import { useViewport } from './useViewport'
+
+function readRoute(): string | null | false {
+  const match = /^#\/documents(?:\/(.+))?$/.exec(window.location.hash)
+  if (!match || apiMode !== 'live') return false
+  return match[1] ? decodeURIComponent(match[1]) : null
+}
 
 const liveExamples = [
   'Какой срок оплаты у Альфы? Номер договора и точное название поставщика не помню.',
@@ -27,6 +35,8 @@ export function App() {
     return scenarios.some(item => item.name === saved) ? saved! : 'lease_answered'
   })
   const [draft, setDraft] = useState('')
+  const [eventDate, setEventDate] = useState('')
+  const [library, setLibrary] = useState(readRoute)
   const [source, setSource] = useState<{ reference: SourceReference; trigger: HTMLElement; query: Query; answer: Answer } | null>(null)
   const chat = useChat(scenario)
   const sourceContext = useSourceContexts(chat.turns)
@@ -74,17 +84,28 @@ export function App() {
     if (list) list.scrollTo({ top: list.scrollHeight, behavior: 'auto' })
   }, [chat.turns])
 
+  useEffect(() => {
+    const update = () => setLibrary(readRoute())
+    window.addEventListener('hashchange', update)
+    return () => window.removeEventListener('hashchange', update)
+  }, [])
+
+  function showChat() {
+    if (library !== false) window.location.hash = '#/'
+  }
+
   function choose(name: string) {
     chat.reset()
     setSource(null)
     setScenario(name)
     setDraft('')
+    setEventDate('')
     input.current?.focus()
   }
 
   function submit(text = draft) {
     if (!text.trim() || chat.pending) return
-    if (chat.send(text)) setDraft('')
+    if (chat.send(text, eventDate || null)) setDraft('')
     input.current?.focus()
   }
 
@@ -110,7 +131,8 @@ export function App() {
     <aside className="sidebar" aria-label="Рабочая область">
       <a className="brand" href="./" aria-label="ПСБ — главная"><img className="brand-logo" src={`${import.meta.env.BASE_URL}psb-logo.png`} alt="ПСБ" /></a>
       <header className="topbar"><div><h1>Юридический ассистент</h1></div></header>
-      <button className="new-chat" onClick={() => { chat.reset(); setSource(null); setDraft(''); input.current?.focus() }}>Новый диалог</button>
+      <button className="new-chat" onClick={() => { showChat(); chat.reset(); setSource(null); setDraft(''); setEventDate(''); input.current?.focus() }}>Новый диалог</button>
+      {apiMode === 'live' && <a className="library-link" href="#/documents" aria-current={library !== false ? 'page' : undefined}>База документов</a>}
       {chat.chats.some(item => item.turns.length) && <nav className="chat-history" aria-label="История чатов">
         <span className="chat-history-label">История</span>
         {chat.chats.filter(item => item.turns.length).map(item => {
@@ -118,13 +140,13 @@ export function App() {
           return <div className="chat-history-row" key={item.id}>
             <button className="chat-history-item" aria-current={item.id === chat.activeId ? 'true' : undefined}
               title={title} onClick={() => {
-                chat.activate(item.id); setScenario(item.scenario); setSource(null); setDraft('')
+                showChat(); chat.activate(item.id); setScenario(item.scenario); setSource(null); setDraft(''); setEventDate('')
               }}>{title}</button>
             <button className="chat-history-delete" aria-label={`Удалить чат: ${title}`} onClick={() => {
               const active = item.id === chat.activeId
               const next = chat.chats.find(other => other.id !== item.id)
               chat.remove(item.id)
-              if (active) { if (next) setScenario(next.scenario); setSource(null); setDraft('') }
+              if (active) { if (next) setScenario(next.scenario); setSource(null); setDraft(''); setEventDate('') }
             }}>×</button>
           </div>
         })}
@@ -139,7 +161,8 @@ export function App() {
     </aside>
     <div className="workspace">
 
-      <main ref={transcript} id="main-content" tabIndex={0} aria-label="Диалог" className={`chat-content ${chat.turns.length ? 'has-conversation' : ''}`}>
+      {library !== false && <Library documentId={library} />}
+      {library === false && <main ref={transcript} id="main-content" tabIndex={0} aria-label="Диалог" className={`chat-content ${chat.turns.length ? 'has-conversation' : ''}`}>
         {!chat.turns.length && <section className="welcome" aria-labelledby="welcome-title">
           <h2 id="welcome-title">Задайте вопрос по документам компании</h2>
           <p>Договоры, регламенты и статьи законов из базы знаний. У каждого вывода — ссылка на пункт, который можно открыть.</p>
@@ -155,7 +178,8 @@ export function App() {
         </section>}
         <div className="conversation" aria-label="Текущий диалог" aria-live="polite" aria-relevant="additions text">
           {chat.turns.map((turn, index) => <section className="turn" key={turn.query.request_id}>
-            <div className="user-message"><p>{turn.query.question}</p></div>
+            <div className="user-message"><p>{turn.query.question}</p>
+              {turn.query.event_date && <small>Дата события: {formatSourceDate(turn.query.event_date)}</small>}</div>
             {turn.state === 'loading' && <div className="loading-state" role="status"><span className="loading-dots" aria-hidden="true">•••</span><div>{fixtureMode ? 'Готовим демонстрационный ответ' : 'Ищем положения и готовим ответ'}<small>Обычно 10–30 секунд</small></div><button onClick={chat.cancel}>Отменить</button></div>}
             {turn.state === 'cancelled' && <div className="cancelled-state">Ожидание отменено. Вопрос сохранён.{index === chat.turns.length - 1 && <button className="text-action" onClick={() => chat.retry(turn.query.request_id)}>Повторить вопрос</button>}</div>}
             {turn.answer && <AnswerCard answer={turn.answer} isCurrent={index === chat.turns.length - 1}
@@ -164,8 +188,8 @@ export function App() {
               openSource={(reference, trigger) => setSource({ reference, trigger, query: turn.query, answer: turn.answer! })} />}
           </section>)}
         </div>
-      </main>
-      <footer className="composer-area"><form className="composer" onSubmit={event => { event.preventDefault(); submit() }}>
+      </main>}
+      {library === false && <footer className="composer-area"><form className="composer" onSubmit={event => { event.preventDefault(); submit() }}>
         <label className="sr-only" htmlFor="question">Ваш юридический вопрос</label>
         <textarea ref={input} id="question" rows={2} maxLength={12000} placeholder={next?.placeholder ?? 'Задайте юридический вопрос…'} value={draft}
           onChange={event => setDraft(event.target.value)} onKeyDown={event => {
@@ -174,8 +198,10 @@ export function App() {
             }
           }} />
         <div className="composer-bottom">
+          {apiMode === 'live' && <label className="event-date"><span>Дата события</span>
+            <input type="date" value={eventDate} min="2000-01-01" max="2099-12-31" onChange={event => setEventDate(event.target.value)} /></label>}
           <button className="send-button" type="submit" disabled={!draft.trim() || chat.pending} aria-label="Отправить вопрос"><span aria-hidden="true">↑</span></button></div>
-      </form></footer>
+      </form></footer>}
     </div>
     {source && <DocumentViewer source={source.reference} documents={catalog.documents}
       passages={catalog.passages} state={sourceContext(source.query, source.answer)} close={closeSource} />}

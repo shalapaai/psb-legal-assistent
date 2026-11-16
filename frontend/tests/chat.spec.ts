@@ -100,25 +100,25 @@ test('Enter, Shift+Enter and IME keep correct input behavior', async ({ page }) 
 
 test('new dialog clears state and mobile layout has no page overflow', async ({ page }) => {
   await sendExample(page)
-  await page.getByRole('textbox').fill('Черновик')
+  await page.getByRole('textbox', { name: 'Ваш юридический вопрос' }).fill('Черновик')
   await page.getByRole('button', { name: 'Новый диалог' }).click()
   await expect(page.locator('.user-message')).toHaveCount(0)
-  await expect(page.getByRole('textbox')).toHaveValue('')
+  await expect(page.getByRole('textbox', { name: 'Ваш юридический вопрос' })).toHaveValue('')
   expect(await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth)).toBe(true)
 })
 
 test('user text is rendered literally and clarification keeps same dialog', async ({ page }) => {
   await page.getByRole('navigation').getByRole('button', { name: 'Нужно уточнение', exact: true }).click()
   const question = '<img src=x onerror="window.injected=true">'
-  await page.getByRole('textbox').fill(question)
+  await page.getByRole('textbox', { name: 'Ваш юридический вопрос' }).fill(question)
   await page.getByRole('button', { name: 'Отправить вопрос', exact: true }).click()
   await expect(page.getByRole('article')).toBeVisible()
   await expect(page.locator('.user-message p')).toHaveText(question)
   await expect(page.locator('.user-message img')).toHaveCount(0)
   await page.getByRole('article').getByRole('button', { name: 'Уточнить обстоятельства' }).click()
-  await expect(page.getByRole('textbox')).toBeFocused()
-  await page.getByRole('textbox').fill('Номер договора С-01')
-  await page.getByRole('textbox').press('Enter')
+  await expect(page.getByRole('textbox', { name: 'Ваш юридический вопрос' })).toBeFocused()
+  await page.getByRole('textbox', { name: 'Ваш юридический вопрос' }).fill('Номер договора С-01')
+  await page.getByRole('textbox', { name: 'Ваш юридический вопрос' }).press('Enter')
   await expect(page.locator('.user-message')).toHaveCount(2)
 })
 
