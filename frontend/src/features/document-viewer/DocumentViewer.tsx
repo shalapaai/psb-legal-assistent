@@ -1,7 +1,7 @@
 import { Fragment, useEffect, useId, useLayoutEffect, useMemo, useRef, useState } from 'react'
 import type { Document, Passage } from '../../shared/contracts'
 import { resolveSource, type SourceReference } from '../sources/resolveSource'
-import { SourceApplicability, SourceDates, sourceApplicabilitySummary } from '../sources/SourceApplicability'
+import { SourceApplicability, SourceDates, applicabilityMatters, sourceApplicabilitySummary } from '../sources/SourceApplicability'
 import type { ContextState } from '../sources/useSourceContext'
 import { documentPieces, quoteContext, type ContextKind } from './quoteContext'
 import './document-viewer.css'
@@ -178,13 +178,13 @@ export function DocumentViewer({ source, documents, passages, state, close }: {
         resizePanel(event.key === 'Home' ? 400 : event.key === 'End' ? maxPanelWidth()
           : panelWidth + (event.key === 'ArrowLeft' ? 32 : -32))
       }} />}
-    <header className="document-heading"><div><span className="eyebrow">ПРОВЕРКА ОСНОВАНИЯ</span>
+    <header className="document-heading"><div>
       <h2 id={`${id}-title`}>{result.status === 'ready' ? result.document.title : 'Источник недоступен'}</h2></div>
       <button ref={closeButton} className="close-document" onClick={close} aria-label="Закрыть документ">×</button>
     </header>
     {result.status === 'ready' ? <>
       <details className="document-details" open={metadataOpen} onToggle={event => setMetadataOpen(event.currentTarget.open)}>
-        <summary><span>{sourceApplicabilitySummary(result.document, state).title}</span><small>Даты и сведения об источнике</small></summary>
+        <summary><span>{applicabilityMatters(result.document, state) ? sourceApplicabilitySummary(result.document, state).title : 'Сведения о документе'}</span><small>Даты, редакция и условия применения</small></summary>
         <div className="document-context" style={{ height: Math.min(metadataHeight, metadataLimit), maxHeight: 'none' }} tabIndex={0} role="region" aria-label="Сведения о документе">
           <p className="document-full-title">{result.document.title}</p>
           <p className="document-full-locator">Выбранное основание: {result.passage.locator ?? 'Подтверждающий фрагмент'}</p>
@@ -233,7 +233,7 @@ export function DocumentViewer({ source, documents, passages, state, close }: {
           : piece.kind === 'plain' ? <Fragment key={index}>{piece.text}</Fragment>
           : <span key={index} className={`context-${piece.kind}`} data-context={piece.kind}>{piece.text}</span>)}</pre>
       </div>
-    </> : <div className="document-error" role="alert"><span aria-hidden="true">ⓘ</span><p>{result.message}</p>
+    </> : <div className="document-error" role="alert"><p>{result.message}</p>
       <button className="action-button" onClick={close}>Вернуться к ответу</button></div>}
   </dialog>
 }

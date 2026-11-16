@@ -1,21 +1,25 @@
-.source-applicability { margin: 0 14px 12px; padding: 12px 14px; background: #f0f3f6; border-left: 2px solid #9aacba; border-radius: 3px; color: #42586a; font-size: 12px; line-height: 1.65; }
-.source-applicability h3 { margin: 0 0 5px; font-size: 12px; font-weight: 600; color: inherit; text-transform: none; letter-spacing: normal; }
+.source-applicability { margin: 0 16px 12px 40px; padding: 2px 0 2px 14px; background: none; border-left: 2px solid #c3ced8; color: #3b4d5e; font-size: 13px; line-height: 1.6; }
+.source-applicability h3 { margin: 0 0 3px; font-size: 13px; font-weight: 600; color: inherit; text-transform: none; letter-spacing: normal; }
 .source-applicability p { margin: 4px 0; }
-.source-applicability-warning { background: #f8f2e8; border-left-color: #c8ae7e; color: #79623e; }
+.source-applicability-warning { border-left-color: #c8ae7e; color: #6b5532; }
 .source-applicability details { margin-top: 8px; }
-.source-applicability summary { cursor: pointer; font-weight: 550; }
-.source-dates { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 10px 14px; margin: 12px 0; }
-.source-dates dt { font-size: 10px; color: #647487; }
-.source-dates dd { margin: 2px 0 0; font-size: 11px; overflow-wrap: anywhere; }
-.source-applicability .source-conditions-quote { margin: 12px 0; padding: 6px 0 6px 10px; border-left: 2px solid #a9b6c0; white-space: pre-wrap; font-size: 12px; color: inherit; }
-.source-periods, .source-condition ul { margin: 10px 0 0; padding-left: 18px; }
+.source-applicability summary { cursor: pointer; font-weight: 500; list-style: none; display: inline-block; color: #2f5d8a; text-decoration: underline; text-underline-offset: 3px; }
+.source-applicability summary::-webkit-details-marker { display: none; }
+.source-applicability-warning summary { color: #79623e; }
+.source-applicability details[open] > summary { margin-bottom: 4px; }
+.source-dates { display: grid; grid-template-columns: max-content minmax(0, 1fr); gap: 4px 20px; margin: 10px 0; }
+.source-dates div { display: contents; }
+.source-dates dt { font-size: 12px; color: #55657a; }
+.source-dates dd { margin: 0; font-size: 12px; color: #1f2b33; overflow-wrap: anywhere; }
+.source-applicability .source-conditions-quote { margin: 10px 0; padding: 0; border: 0; white-space: pre-wrap; font-size: 13px; color: inherit; }
+.source-periods, .source-condition ul { margin: 10px 0 0; padding-left: 0; list-style: none; }
 .source-periods li + li { margin-top: 8px; }
 .source-periods span, .source-periods small { display: block; }
-.source-periods small { font-size: 11px; }
+.source-periods small { font-size: 12px; color: #55657a; }
 .source-condition { margin-top: 10px; }
 .document-context { max-height: min(calc(var(--viewport-height, 100dvh) * .32), max(64px, calc(var(--viewport-height, 100dvh) - 320px))); overflow-y: auto; overscroll-behavior: contain; scroll-padding-block: 8px; }
 .document-context > .source-applicability { margin: 12px 24px; }
 @media (max-width: 640px) {
-  .source-applicability { margin-left: 12px; margin-right: 12px; padding: 10px 12px; font-size: 11px; }
+  .source-applicability { margin-left: 34px; margin-right: 12px; padding: 2px 0 2px 12px; font-size: 12px; }
   .document-context > .source-applicability { margin-left: 19px; margin-right: 19px; }
 }

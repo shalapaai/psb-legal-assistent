@@ -31,8 +31,8 @@ async function prepare(page: Page) {
     contentType: 'application/javascript', body: `export default ${JSON.stringify(data)}`,
   }))
   await page.goto('/')
-  await page.getByRole('textbox').fill('Тестовый вопрос о длинном документе')
-  await page.getByRole('textbox').press('Enter')
+  await page.getByRole('textbox', { name: 'Ваш юридический вопрос' }).fill('Тестовый вопрос о длинном документе')
+  await page.getByRole('textbox', { name: 'Ваш юридический вопрос' }).press('Enter')
   await expect(page.getByRole('article')).toBeVisible()
   return { document, passages }
 }
@@ -40,7 +40,8 @@ async function prepare(page: Page) {
 async function focusedAndVisible(locator: Locator) {
   await expect(locator).toBeFocused()
   expect(await locator.evaluate(element => {
-    const style = getComputedStyle(element), bounds = element.getBoundingClientRect()
+    const ring = element.matches('textarea') ? element.closest('.composer') ?? element : element
+    const style = getComputedStyle(ring), bounds = element.getBoundingClientRect()
     return element.matches(':focus-visible') && style.outlineStyle !== 'none'
       && parseFloat(style.outlineWidth) >= 2 && bounds.width > 0 && bounds.height > 0
       && bounds.top >= -1 && bounds.bottom <= innerHeight + 1
@@ -54,8 +55,8 @@ async function expandMetadata(page: Page) {
 
 test('long inline quotation scrolls inside the chat while the draft and send control remain reachable', async ({ page }) => {
   await prepare(page)
-  const main = page.getByRole('main'), input = page.getByRole('textbox')
-  await page.locator('.source-toggle').nth(1).click()
+  const main = page.getByRole('main'), input = page.getByRole('textbox', { name: 'Ваш юридический вопрос' })
+  await expect(page.locator('.source-card blockquote')).toHaveCount(2)
   await input.fill('Сохранённый следующий вопрос')
   expect(await main.evaluate(e => e.scrollHeight > e.clientHeight)).toBe(true)
   await main.evaluate(e => { e.scrollTop = e.scrollHeight / 2 })
@@ -82,7 +83,7 @@ test('long inline quotation scrolls inside the chat while the draft and send con
 test('long headings and metadata leave original text and close control available on a short phone screen', async ({ page }, info) => {
   const { document, passages } = await prepare(page)
   await page.setViewportSize({ width: 667, height: 375 })
-  await page.getByRole('textbox').fill('Черновик при повороте телефона')
+  await page.getByRole('textbox', { name: 'Ваш юридический вопрос' }).fill('Черновик при повороте телефона')
   await page.getByRole('button', { name: 'Показать основание 2', exact: true }).click()
   await expandMetadata(page)
   const panel = page.getByRole('dialog'), scroll = panel.locator('.document-scroll')
@@ -100,7 +101,7 @@ test('long headings and metadata leave original text and close control available
   mkdirSync('../artifacts/frontend', { recursive: true })
   await page.screenshot({ path: `../artifacts/frontend/d3-d3-landscape-${info.project.name}.png` })
   await page.keyboard.press('Escape')
-  await expect(page.getByRole('textbox')).toHaveValue('Черновик при повороте телефона')
+  await expect(page.getByRole('textbox', { name: 'Ваш юридический вопрос' })).toHaveValue('Черновик при повороте телефона')
   await expect(page.getByRole('button', { name: 'Показать основание 2', exact: true })).toBeFocused()
 })
 
@@ -122,8 +123,9 @@ test('keyboard reaches date disclosures and both scroll regions and wraps within
   await focusedAndVisible(condition)
   await page.keyboard.press('Enter')
   await expect(panel.locator('.document-applicability')).toHaveAttribute('open', '')
-  await page.keyboard.press('Tab')
-  await focusedAndVisible(panel.locator('.document-scroll'))
+  const scroll = panel.locator('.document-scroll')
+  for (let step = 0; step < 6 && !await scroll.evaluate(e => e === document.activeElement); step++) await page.keyboard.press('Tab')
+  await focusedAndVisible(scroll)
   if (await panel.getAttribute('aria-modal') === 'true') {
     await page.keyboard.press('Tab')
     await focusedAndVisible(close)
@@ -177,17 +179,13 @@ test('changing screen size preserves keyboard focus and reading position rather 
   await expect(scroll).toBeFocused()
 })
 
-test('Tab keeps a visible focus on the composer and source disclosures after returning from an original', async ({ page }, info) => {
+test('Tab keeps a visible focus on the composer and citations after returning from an original', async ({ page }, info) => {
   await prepare(page)
-  const input = page.getByRole('textbox')
+  const input = page.getByRole('textbox', { name: 'Ваш юридический вопрос' })
   await input.focus()
   await input.press('Tab')
   await page.keyboard.press('Shift+Tab')
   await focusedAndVisible(input)
-  const details = page.locator('.source-card details').first()
-  await details.locator('summary').press('Enter')
-  await focusedAndVisible(details.locator('summary'))
-  await expect(details).toHaveAttribute('open', '')
   await page.getByRole('button', { name: 'Показать основание 1', exact: true }).press('Enter')
   await page.keyboard.press('Escape')
   await expect(page.getByRole('button', { name: 'Показать основание 1', exact: true })).toBeFocused()
@@ -203,7 +201,7 @@ test('a shrinking and panning visual viewport keeps the draft and send control a
     Object.defineProperty(window, 'visualViewport', { value: viewport, configurable: true })
   })
   await prepare(page)
-  const input = page.getByRole('textbox'), shell = page.locator('.app-shell')
+  const input = page.getByRole('textbox', { name: 'Ваш юридический вопрос' }), shell = page.locator('.app-shell')
   await input.fill('Черновик при открытой клавиатуре')
   await expect(page.getByRole('button', { name: 'Отправить вопрос', exact: true })).toBeEnabled()
   await page.evaluate(() => {

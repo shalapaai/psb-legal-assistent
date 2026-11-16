@@ -1,4 +1,4 @@
-.open-document { display: block; margin: 0 14px 12px 51px; border: 0; padding: 3px 0; background: none; color: #476c48; text-align: left; font-size: 11px; }
+.open-document { display: block; margin: 0 16px 12px 40px; border: 0; padding: 3px 0; background: none; color: #2f5d8a; text-align: left; font-size: 13px; }
 .open-document span { margin-left: 8px; }
 .open-document:hover { color: #1b4928; text-decoration: underline; }
 .source-unavailable { margin: 0 15px 15px; font-size: 12px; color: #805a32; }
@@ -56,7 +56,6 @@ body:has(.document-panel[open][aria-modal="true"]) { overflow: hidden; }
 .document-full-title { padding: 12px 24px 0; margin: 0; font-size: 12px; line-height: 1.6; overflow-wrap: anywhere; }
 .document-full-locator { padding: 10px 24px 0; margin: 0; font-size: 11px; line-height: 1.6; overflow-wrap: anywhere; }
 .app-shell[data-compact-height] .document-heading { padding: 8px 16px; }
-.app-shell[data-compact-height] .document-heading .eyebrow { display: none; }
 .app-shell[data-compact-height] .document-heading h2 { font-size: 14px; margin-top: 0; line-height: 1.4; }
 .app-shell[data-compact-height] .document-selection { padding: 6px 16px; }
 .app-shell[data-compact-height] .document-footer { padding: 7px 16px; font-size: 9px; }

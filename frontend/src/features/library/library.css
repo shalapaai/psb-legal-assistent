@@ -1,0 +1,26 @@
+.library { flex: 1; min-height: 0; overflow-y: auto; width: 100%; max-width: 780px; margin: 0 auto; padding: 40px 38px 60px; }
+.library h2 { margin: 0 0 8px; font-size: 22px; font-weight: 600; line-height: 1.35; overflow-wrap: anywhere; }
+.library-lead { margin: 0 0 18px; font-size: 14px; line-height: 1.6; color: #5d6964; }
+.library-group { margin-bottom: 28px; }
+.library-group h3 { margin: 0 0 4px; font-size: 13px; font-weight: 600; color: #5d6964; }
+.library-group h3 span { font-weight: 400; margin-left: 4px; }
+.library-group ul { margin: 0; padding: 0; list-style: none; }
+.library-group li { border-bottom: 1px solid #e6e9e6; }
+.library-group a { display: block; padding: 13px 0; text-decoration: none; font-size: 15px; line-height: 1.45; color: #1f2b33; overflow-wrap: anywhere; }
+.library-group a:hover { color: #2f5d8a; }
+.library-group small { display: block; margin-top: 2px; font-size: 12px; color: #5d6964; }
+.library-back { display: inline-block; margin-bottom: 18px; font-size: 13px; color: #2f5d8a; }
+.library-kind { margin: 0 0 14px; font-size: 13px; color: #5d6964; }
+.library-applicability { margin: 12px 0; font-size: 13px; line-height: 1.6; white-space: pre-wrap; color: #3b4d5e; }
+.library-original { font-size: 13px; color: #2f5d8a; }
+.library-text { margin: 16px 0 0; padding: 18px 0 0; border-top: 1px solid #e6e9e6; font-family: inherit; font-size: 14px; line-height: 1.75; white-space: pre-wrap; overflow-wrap: anywhere; tab-size: 4; }
+.library-state { font-size: 14px; color: #5d6964; }
+@media (max-width: 640px) {
+  .library { padding: 24px 19px 40px; }
+  .library h2 { font-size: 19px; }
+}
+.library-actions { display: flex; flex-wrap: wrap; align-items: center; gap: 12px 20px; margin: 4px 0 0; }
+.library-actions .action-button { margin-top: 0; }
+.library-search { display: block; width: 100%; margin: 0 0 24px; padding: 10px 14px; font: inherit; font-size: 14px; color: #1f2b33; border: 1px solid #dde2de; border-radius: 8px; background: #fff; }
+.library-search:hover { border-color: #b9c4bd; }
+.library-search:focus-visible { outline-offset: 2px; }

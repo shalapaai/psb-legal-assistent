@@ -1,4 +1,5 @@
 import { expect, test, type Page, type Route } from '@playwright/test'
+import { serviceReady } from './helpers/service'
 import { readFileSync } from 'node:fs'
 
 const data = JSON.parse(readFileSync(new URL('../src/mocks/scenarios.json', import.meta.url), 'utf8'))
@@ -29,7 +30,7 @@ async function sources(page: Page, missing = false) {
 }
 
 async function submit(page: Page, question = 'Свободный вопрос для API') {
-  await page.getByRole('textbox').fill(question)
+  await page.getByRole('textbox', { name: 'Ваш юридический вопрос' }).fill(question)
   await page.getByRole('button', { name: 'Отправить вопрос', exact: true }).click()
 }
 
@@ -175,3 +176,5 @@ test('valid technical_error contract on 503 retains the safe server explanation'
   await expect(page.getByRole('button', { name: 'Повторить вопрос' })).toBeVisible()
   await expect(page.locator('.sources')).toHaveCount(0)
 })
+
+serviceReady()

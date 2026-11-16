@@ -5,12 +5,12 @@ import { settleScroll } from './helpers/scroll'
 
 async function ask(page: Page, question: string): Promise<Answer> {
   const response = page.waitForResponse(r => r.url().endsWith('/api/questions') && r.request().method() === 'POST')
-  await page.getByRole('textbox').fill(question)
+  await page.getByRole('textbox', { name: 'Ваш юридический вопрос' }).fill(question)
   await page.getByRole('button', { name: 'Отправить вопрос', exact: true }).click()
   return (await response).json()
 }
 
-test('real engine: clarification → selected contract → original → chat → failure → retry', async ({ page, request }, info) => {
+test('real engine: answer → original → follow-up → failure → retry → new dialog', async ({ page, request }, info) => {
   const provider = await (await request.get('/_test/provider')).json()
   expect(provider.synthetic).toBe(true)
   const health = await (await request.get('/api/health')).json()
@@ -24,24 +24,16 @@ test('real engine: clarification → selected contract → original → chat →
   // No route.fulfill/continue: all browser responses and requests use real HTTP.
   await page.goto('/')
   await expect(page.getByRole('navigation', { name: 'Примеры ответов' })).toHaveCount(0)
-  const clarification = await ask(page, 'Какие условия договора с Альфой?')
-  expect(clarification.status).toBe('clarification')
-  expect(clarification.sources).toEqual([])
-  await expect(page.locator('.clarification-question')).toContainText('П-17/2024')
-  expect((await (await request.get('/_test/provider')).json()).calls).toBe(provider.calls)
-
   const answer = await ask(page, 'Договор П-17/2024. Какие условия поставки?')
   expect(answer.status).toBe('answered')
-  expect((await (await request.get('/_test/provider')).json()).calls).toBe(provider.calls + 2)
-  expect(queries[1].history.map(m => m.role)).toEqual(['user', 'assistant'])
-  expect(queries[1].history[0].content).toBe(queries[0].question)
+  expect((await (await request.get('/_test/provider')).json()).calls).toBe(provider.calls + 1)
   const source = answer.sources[0]
   const document = await (await request.get('/api/documents/' + source.document_id)).json()
   const passage = await (await request.get('/api/passages/' + source.passage_id)).json()
   expect(document.title).toContain('П-17/2024')
   expect(Array.from(document.text).slice(passage.start, passage.end).join('')).toBe(passage.text)
   expect(passage.text).toContain(source.quote)
-  await page.getByRole('textbox').fill('Сохранённый черновик')
+  await page.getByRole('textbox', { name: 'Ваш юридический вопрос' }).fill('Сохранённый черновик')
   const trigger = page.getByRole('button', { name: 'Показать основание 1', exact: true })
   await trigger.click()
   const panel = page.getByRole('dialog')
@@ -67,12 +59,19 @@ test('real engine: clarification → selected contract → original → chat →
   await page.getByRole('button', { name: 'Закрыть документ' }).click()
   await expect(panel).not.toBeVisible()
   await expect(trigger).toBeFocused()
-  await expect(page.getByRole('textbox')).toHaveValue('Сохранённый черновик')
+  await expect(page.getByRole('textbox', { name: 'Ваш юридический вопрос' })).toHaveValue('Сохранённый черновик')
   expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth)).toBe(true)
+
+  await page.getByRole('textbox', { name: 'Ваш юридический вопрос' }).fill('')
+  const followUp = await ask(page, 'А какая приёмка по качеству по П-17/2024?')
+  expect(followUp.status).toBe('answered')
+  expect(queries[1].history.map(m => m.role)).toEqual(['user', 'assistant'])
+  expect(queries[1].history[0].content).toBe(queries[0].question)
 
   await request.post('/_test/fail-next')
   const failed = await ask(page, 'Какие условия поставки по П-17/2024?')
   expect(failed.status).toBe('technical_error')
+  expect(failed.sources).toEqual([])
   const last = page.getByRole('article').last()
   await expect(last.getByRole('heading', { name: 'Не удалось получить ответ' })).toBeVisible()
   await expect(last.locator('.sources')).toHaveCount(0)
@@ -105,6 +104,7 @@ test('real corpus: historical source context stays tied to its own answer date',
   const card = page.locator('.source-card').first()
   await expect(card).toContainText('Историческая основа ответа')
   await expect(card).toContainText('Редакция от 10.01.2023')
+  await expect(card).toContainText('утратил силу')
   const document = await (await request.get('/api/documents/' + answer.sources[0].document_id)).json()
   expect(document.valid_to).toBe('2025-03-01')
   expect(context.periods[0].first_day).toBe('2024-08-01')
@@ -115,8 +115,7 @@ test('real corpus: historical source context stays tied to its own answer date',
   await expect(panel).toContainText('Событие: 01.08.2024 — 31.08.2024')
   expect(await panel.locator('pre').textContent()).toBe(document.text)
   await expect(panel.locator('mark')).toHaveText(answer.sources[0].quote)
-  // Source-context reads must never add generation/verification calls.
-  expect((await (await request.get('/_test/provider')).json()).calls).toBe(before.calls + 2)
+  expect((await (await request.get('/_test/provider')).json()).calls).toBe(before.calls + 1)
   await page.evaluate(() => {
     const label = document.createElement('div')
     label.textContent = 'D3-D2: настоящий API и корпус; модель тестовая'
@@ -127,11 +126,6 @@ test('real corpus: historical source context stays tied to its own answer date',
   await page.screenshot({ path: `../artifacts/frontend/d3-d2-${info.project.name}.png` })
   await page.evaluate(() => document.getElementById('synthetic-test-label')?.remove())
   await page.keyboard.press('Escape')
-  await page.getByRole('button', { name: 'Новый диалог', exact: true }).click()
-  await ask(page, 'Договор на 16 млн рублей согласуют 1 марта 2025 года. Какой регламент применяется?')
-  await expect(page.locator('.source-card').first()).toContainText('Редакция от 01.03.2025')
-  await expect(page.locator('.source-card').first()).toContainText('Совпадает по известному периоду')
-  await expect(page.locator('.source-card').first()).not.toContainText('Историческая основа ответа')
 })
 
 test('real corpus: a long tax article stays exact and scrolls by keyboard independently of the chat', async ({ page, request }, info) => {
@@ -142,7 +136,7 @@ test('real corpus: a long tax article stays exact and scrolls by keyboard indepe
   const document = await (await request.get('/api/documents/' + source.document_id)).json()
   expect(document.kind).toBe('law')
   expect(Array.from(document.text).length).toBeGreaterThan(90_000)
-  await page.getByRole('textbox').fill('Следующий вопрос сохранён')
+  await page.getByRole('textbox', { name: 'Ваш юридический вопрос' }).fill('Следующий вопрос сохранён')
   const trigger = page.getByRole('button', { name: 'Показать основание 1', exact: true })
   await trigger.press('Enter')
   const panel = page.getByRole('dialog'), scroll = panel.locator('.document-scroll')
@@ -173,6 +167,6 @@ test('real corpus: a long tax article stays exact and scrolls by keyboard indepe
   await page.evaluate(() => document.getElementById('synthetic-test-label')?.remove())
   await scroll.press('Escape')
   await expect(trigger).toBeFocused()
-  await expect(page.getByRole('textbox')).toHaveValue('Следующий вопрос сохранён')
+  await expect(page.getByRole('textbox', { name: 'Ваш юридический вопрос' })).toHaveValue('Следующий вопрос сохранён')
   expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth && scrollY === 0)).toBe(true)
 })

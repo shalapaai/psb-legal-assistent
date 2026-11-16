@@ -1,4 +1,5 @@
 import { expect, test, type Page } from '@playwright/test'
+import { serviceReady } from './helpers/service'
 import type { Answer, Document, Query } from '../src/shared/contracts'
 import type { PeriodState, SourceContext } from '../src/shared/api/source-context'
 
@@ -38,7 +39,7 @@ async function wire(page: Page, document: Document, respond: (query: Query, inde
   return calls
 }
 async function ask(page: Page, question: string) {
-  await page.getByRole('textbox').fill(question)
+  await page.getByRole('textbox', { name: 'Ваш юридический вопрос' }).fill(question)
   await page.getByRole('button', { name: 'Отправить вопрос', exact: true }).click()
 }
 
@@ -53,7 +54,7 @@ test('historical edition has an event explanation shared by its card and viewer'
   await card.getByText('Даты и условия применения', { exact: true }).click()
   await expect(card).toContainText('Событие: 01.08.2024')
   await expect(card).toContainText('01.03.2025 (не включая дату)')
-  await page.getByRole('textbox').fill('Сохранённый черновик')
+  await page.getByRole('textbox', { name: 'Ваш юридический вопрос' }).fill('Сохранённый черновик')
   const trigger = page.getByRole('button', { name: 'Показать основание 1', exact: true })
   await trigger.click()
   const panel = page.getByRole('dialog')
@@ -62,7 +63,7 @@ test('historical edition has an event explanation shared by its card and viewer'
   expect(await panel.locator('pre').textContent()).toBe(document.text)
   await page.keyboard.press('Escape')
   await expect(trigger).toBeFocused()
-  await expect(page.getByRole('textbox')).toHaveValue('Сохранённый черновик')
+  await expect(page.getByRole('textbox', { name: 'Ваш юридический вопрос' })).toHaveValue('Сохранённый черновик')
   expect(calls).toHaveLength(1)
   expect(calls[0].document_ids).toEqual([document.document_id])
 })
@@ -235,3 +236,5 @@ test('a period crossing an edition change asks for precision rather than showing
   await expect(page.locator('.source-card')).toContainText('нужна более точная дата')
   await expect(page.locator('.source-card')).not.toContainText('Историческая основа ответа')
 })
+
+serviceReady()
