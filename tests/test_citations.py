@@ -1,3 +1,4 @@
+from datetime import date
 from pathlib import Path
 import unittest
 
@@ -97,6 +98,21 @@ class CitedProseEngineTests(unittest.TestCase):
         answer = engine.answer(Query('q-2', 'вопрос'))
         self.assertIs(answer.status, AnswerStatus.TECHNICAL_ERROR)
         self.assertEqual(answer.sources, ())
+
+    def test_event_date_is_stated_to_the_model_once(self):
+        seen = []
+
+        class Recording:
+            def answer(self, query, *, deadline=None):
+                seen.append(query.question)
+                return ProseAnswer(query.request_id, AnswerStatus.ANSWERED, 'текст')
+
+        engine = CitedProseEngine(Recording(), (), ())
+        engine.answer(Query('q-4', 'Нужно ли одобрение?', event_date=date(2024, 8, 15)))
+        engine.answer(Query('q-5', 'Нужно ли одобрение 15.08.2024?', event_date=date(2024, 8, 15)))
+        engine.answer(Query('q-6', 'Нужно ли одобрение?'))
+        self.assertEqual(seen, ['Нужно ли одобрение?\nДата события: 15.08.2024.',
+                                'Нужно ли одобрение 15.08.2024?', 'Нужно ли одобрение?'])
 
     def test_answer_for_another_request_is_rejected(self):
         class Wrong:

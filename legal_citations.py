@@ -1,5 +1,5 @@
 from collections.abc import Sequence
-from dataclasses import dataclass
+from dataclasses import dataclass, replace
 import re
 
 from legal_contracts import (
@@ -321,8 +321,17 @@ class CitedProseEngine:
         self._engine = engine
         self._linker = CitationLinker(documents, passages)
 
+    @staticmethod
+    def _with_event_date(query: Query) -> Query:
+        if query.event_date is None:
+            return query
+        written = f'{query.event_date:%d.%m.%Y}'
+        if written in query.question:
+            return query
+        return replace(query, question=f'{query.question}\nДата события: {written}.')
+
     def answer(self, query: Query, *, deadline: float | None = None) -> Answer:
-        result = self._engine.answer(query, deadline=deadline)
+        result = self._engine.answer(self._with_event_date(query), deadline=deadline)
         if result.request_id != query.request_id:
             raise ValueError('Ответ относится к другому запросу')
         if result.status is AnswerStatus.TECHNICAL_ERROR:
