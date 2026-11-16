@@ -1,6 +1,9 @@
 import { useEffect, useRef, useState } from 'react'
 import type { Answer, Query } from '../../shared/contracts'
 import { createChatApi, technicalError } from './api'
+import { emptyChat, readHistory, writeHistory, type ChatHistory } from './history'
+import { loadAnswerSources } from '../../shared/api/sources'
+import { fixtureMode } from '../../shared/api/config'
 
 export interface Turn {
   query: Query
@@ -9,16 +12,30 @@ export interface Turn {
 }
 
 export function useChat(scenario: string) {
-  const [turns, setTurns] = useState<Turn[]>([])
+  const [history, setHistory] = useState(() => readHistory(scenario))
+  const historyRef = useRef(history)
+  const initial = history.chats.find(chat => chat.id === history.activeId)!
+  const [turns, setTurns] = useState<Turn[]>(initial.turns)
+  const [storageError, setStorageError] = useState(false)
+  const [, refreshSources] = useState(0)
   // Event handlers may run before the next render; never read an old conversation.
-  const currentTurns = useRef<Turn[]>([])
+  const currentTurns = useRef<Turn[]>(initial.turns)
   const active = useRef<AbortController | null>(null)
   const generation = useRef(0)
   const api = useRef(createChatApi())
 
+  function save(next: ChatHistory) {
+    historyRef.current = next
+    setHistory(next)
+    setStorageError(!writeHistory(next))
+  }
+
   function updateTurns(update: (previous: Turn[]) => Turn[]) {
     currentTurns.current = update(currentTurns.current)
     setTurns(currentTurns.current)
+    const old = historyRef.current
+    save({ ...old, chats: old.chats.map(chat => chat.id === old.activeId
+      ? { ...chat, scenario, turns: currentTurns.current } : chat) })
   }
 
   function cancel() {
@@ -28,10 +45,48 @@ export function useChat(scenario: string) {
     updateTurns(old => old.map(turn => turn.state === 'loading' ? { ...turn, state: 'cancelled' } : turn))
   }
 
+  function activate(id: string) {
+    if (id === historyRef.current.activeId) return
+    cancel()
+    const old = historyRef.current
+    const chat = old.chats.find(chat => chat.id === id)
+    if (!chat) return
+    currentTurns.current = chat.turns
+    setTurns(chat.turns)
+    save({ ...old, activeId: id })
+  }
+
   function reset() {
     cancel()
-    updateTurns(() => [])
+    const old = historyRef.current
+    const chat = emptyChat(scenario)
+    currentTurns.current = []
+    setTurns([])
+    save({ version: 1, activeId: chat.id, chats: [chat, ...old.chats.filter(chat => chat.turns.length)] })
   }
+
+  function remove(id: string) {
+    if (id === historyRef.current.activeId) cancel()
+    const old = historyRef.current
+    let chats = old.chats.filter(chat => chat.id !== id)
+    if (!chats.length) chats = [emptyChat(scenario)]
+    const activeId = id === old.activeId ? chats[0].id : old.activeId
+    currentTurns.current = chats.find(chat => chat.id === activeId)!.turns
+    setTurns(currentTurns.current)
+    save({ version: 1, activeId, chats })
+  }
+
+  // Stored answers retain their text; original evidence is fetched and validated again.
+  useEffect(() => {
+    if (fixtureMode) return
+    const controller = new AbortController()
+    const timer = setTimeout(() => controller.abort(), 15_000)
+    const answers = currentTurns.current.flatMap(turn => turn.answer?.sources.length ? [turn.answer] : [])
+    void Promise.allSettled(answers.map(answer => loadAnswerSources(answer, controller.signal)))
+      .then(() => { if (!controller.signal.aborted) refreshSources(n => n + 1) })
+      .finally(() => clearTimeout(timer))
+    return () => { clearTimeout(timer); controller.abort() }
+  }, [history.activeId])
 
   useEffect(() => () => {
     generation.current += 1
@@ -87,6 +142,7 @@ export function useChat(scenario: string) {
     void request(last.query, true)
   }
 
-  return { turns, send, retry, cancel, reset,
+  return { turns, send, retry, cancel, reset, activate, remove, storageError,
+    chats: history.chats, activeId: history.activeId,
     pending: turns.some(turn => turn.state === 'loading') }
 }

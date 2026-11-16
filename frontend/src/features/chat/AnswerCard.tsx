@@ -1,6 +1,6 @@
 import { useId, useState } from 'react'
 import type { Answer } from '../../shared/contracts'
-import { followUp, statusLabels } from './follow-up'
+import { followUp } from './follow-up'
 import { SourceCard } from '../sources/SourceCard'
 import type { SourceReference } from '../sources/resolveSource'
 import type { ContextState } from '../sources/useSourceContext'
@@ -27,8 +27,6 @@ export function AnswerCard({ answer, sourceContext, isCurrent, retry, continueCh
   const gap = answer.status === 'clarification' ? 'Нужно уточнить' : 'Что пока не установлено'
 
   return <article className={`answer-card answer-${answer.status}`} aria-label="Ответ ассистента">
-    <div className="answer-heading"><span className="assistant-avatar" aria-hidden="true">П</span>
-      <span>Юридический ассистент</span><span className="answer-state">{statusLabels[answer.status]}</span></div>
     {answer.status === 'technical_error' && <h2>Не удалось получить ответ</h2>}
     {answer.reason && <p>{answer.reason}</p>}
     {answer.status === 'insufficient_evidence' && <p>В переданных документах не хватает оснований для полного ответа.</p>}
