@@ -134,7 +134,14 @@ export function App() {
 
       <main ref={transcript} id="main-content" tabIndex={0} aria-label="Диалог" className={`chat-content ${chat.turns.length ? 'has-conversation' : ''}`}>
         {!chat.turns.length && <section className="welcome" aria-labelledby="welcome-title">
-          <div className="welcome-emblem" aria-hidden="true"><svg width="31" height="34" viewBox="0 0 31 34" fill="none"><path d="M15.5 2v27M5 8h21M7 8l-5 11h10L7 8Zm17 0-5 11h10L24 8ZM9 32h13" stroke="currentColor" strokeWidth="1.6" strokeLinecap="round" strokeLinejoin="round" /></svg></div>
+          <div className="welcome-emblem" aria-hidden="true"><svg width="32" height="32" viewBox="0 0 32 32" fill="none">
+            <g stroke="currentColor" strokeWidth="1.5" strokeLinecap="round" strokeLinejoin="round">
+              <path d="M16 7v19M10 27h12M6 10h20" />
+              <circle cx="16" cy="5" r="2" />
+              <path d="m7 10-4 10h8L7 10Zm18 0-4 10h8l-4-10Z" />
+              <path d="M3 20c.6 2 2 3 4 3s3.4-1 4-3M21 20c.6 2 2 3 4 3s3.4-1 4-3" />
+            </g>
+          </svg></div>
           <span className="eyebrow">ПОЛОЖЕНИЯ. ОСНОВАНИЯ. ВЫВОДЫ.</span>
           <h2 id="welcome-title">Разберём ваш<br />юридический вопрос.</h2>
           <p>Условия договоров, внутренние регламенты и нормы права.<br className="desktop-break" /> Ответы с положениями, которые можно проверить.</p>
