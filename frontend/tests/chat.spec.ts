@@ -11,24 +11,22 @@ test.beforeEach(async ({ page }) => {
   await page.goto('/')
 })
 
-test('rent answer has two exact sources and unknown revision', async ({ page }, testInfo) => {
+test('rent answer shows both exact quotations with their clauses', async ({ page }, testInfo) => {
   const errors: string[] = []
   page.on('pageerror', error => errors.push(error.message))
-  await expect(page.getByRole('heading', { name: 'Разберём ваш юридический вопрос.' })).toBeVisible()
+  await expect(page.getByRole('heading', { name: 'Задайте вопрос по документам компании' })).toBeVisible()
   await sendExample(page)
   await expect(page.getByText('Арендная плата составляет 450 000 рублей в месяц, включая НДС.', { exact: false })).toBeVisible()
   await page.getByRole('button', { name: 'Показать основание 2' }).click()
   await expect(page.getByRole('dialog')).toBeVisible()
   await page.getByRole('button', { name: 'Закрыть документ' }).click()
-  await expect(page.locator('blockquote')).toContainText('не позднее 5-го числа текущего месяца')
-  const editions = page.locator('.source-title small')
-  await expect(editions).toHaveCount(2)
-  for (const edition of await editions.all()) {
-    await expect(edition).toBeVisible()
-    await expect(edition).toContainText('Редакция не обозначена')
-  }
-  await page.getByRole('button', { expanded: true }).click()
-  await expect(page.locator('blockquote')).toHaveCount(0)
+  await expect(page.locator('.source-card blockquote')).toHaveCount(2)
+  await expect(page.locator('.source-card blockquote').nth(1)).toContainText('не позднее 5-го числа текущего месяца')
+  const details = page.locator('.source-title small')
+  await expect(details).toHaveCount(2)
+  await expect(details.nth(0)).toHaveText('Договор · п. 3.1')
+  await expect(details.nth(1)).toHaveText('Договор · п. 3.2')
+  await expect(page.locator('.source-applicability')).toHaveCount(0)
   await expect(page.locator('.user-message')).toHaveCount(1)
   expect(errors).toEqual([])
   mkdirSync('../artifacts/frontend', { recursive: true })
@@ -41,18 +39,18 @@ test('all seven response states are available without backend requests', async (
     if (request.method() === 'POST' || request.url().includes('/api/')) unexpected.push(request.url())
   })
   const cases = [
-    ['Подтверждённый ответ', 'Ответ по документам'],
-    ['Частичный ответ', 'Подтверждена часть ответа'],
-    ['Нужно уточнение', 'Нужно уточнение'],
-    ['Недостаточно документов', 'Недостаточно документов'],
-    ['Правомерная помощь', 'Запрос требует правомерной постановки'],
-    ['Вне юридической роли', 'Вопрос вне юридической роли'],
-    ['Техническая ошибка', 'Не удалось получить ответ'],
+    ['Подтверждённый ответ', 'answered'],
+    ['Частичный ответ', 'partial'],
+    ['Нужно уточнение', 'clarification'],
+    ['Недостаточно документов', 'insufficient_evidence'],
+    ['Правомерная помощь', 'refused_illegal'],
+    ['Вне юридической роли', 'out_of_scope'],
+    ['Техническая ошибка', 'technical_error'],
   ]
-  for (const [scenario, label] of cases) {
+  for (const [scenario, status] of cases) {
     await page.getByRole('navigation', { name: 'Примеры ответов' }).getByRole('button', { name: scenario, exact: true }).click()
     await sendExample(page)
-    await expect(page.locator('.answer-state')).toHaveText(label)
+    await expect(page.getByRole('article')).toHaveClass(new RegExp(`answer-${status}`))
   }
   expect(unexpected).toEqual([])
 })
@@ -65,7 +63,7 @@ test('cancel and scenario change discard late responses', async ({ page }) => {
   await expect(page.getByText('Ожидание отменено. Вопрос сохранён.')).toBeVisible()
   await page.getByRole('button', { name: 'Повторить вопрос', exact: true }).click()
   await page.getByRole('navigation').getByRole('button', { name: 'Нужно уточнение', exact: true }).click()
-  await expect(page.getByRole('heading', { name: 'Разберём ваш юридический вопрос.' })).toBeVisible()
+  await expect(page.getByRole('heading', { name: 'Задайте вопрос по документам компании' })).toBeVisible()
   await page.waitForTimeout(800)
   await expect(page.getByRole('article')).toHaveCount(0)
   await expect(page.locator('.user-message')).toHaveCount(0)
@@ -79,7 +77,7 @@ test('technical error retries without duplicating the question', async ({ page }
   await expect(page.getByRole('article')).toHaveCount(0)
   await expect(page.getByRole('article')).toBeVisible()
   await expect(page.locator('.user-message')).toHaveCount(1)
-  await expect(page.locator('.answer-state')).toHaveText('Не удалось получить ответ')
+  await expect(page.getByRole('article').getByRole('heading', { name: 'Не удалось получить ответ' })).toBeVisible()
 })
 
 test('Enter, Shift+Enter and IME keep correct input behavior', async ({ page }) => {

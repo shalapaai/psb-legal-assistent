@@ -54,7 +54,6 @@ test('HTTP metadata, full original and sources load once per document', async ({
   await trigger.click()
   const panel = page.getByRole('dialog')
   await expect(panel.getByRole('heading', { name: fixture.document.title })).toBeVisible()
-  await expect(panel.locator('.document-file')).toContainText('HTTP-source.txt')
   expect(await panel.locator('pre').textContent()).toBe(fixture.document.text)
   const source = fixture.answer.sources[1]
   await expect(panel.locator('mark')).toHaveText(source.quote)

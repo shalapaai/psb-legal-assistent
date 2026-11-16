@@ -31,7 +31,7 @@ test('full original and exact highlighted passage open without losing chat or dr
   await expect(dialog).toBeVisible()
   expect(await dialog.locator('.document-text').textContent()).toBe(fullDocument.text)
   await expect(dialog.locator('mark')).toHaveText(targetPassage.text)
-  await expect(dialog.locator('.document-selection')).toContainText('п. 3.2')
+  await expect(dialog.locator('.document-full-locator')).toContainText('п. 3.2')
   await expect(dialog.locator('.document-metadata')).toContainText('Редакция не обозначена')
   await expect(dialog.locator('.document-metadata')).toContainText('01.08.2024')
   const markBox = await dialog.locator('mark').boundingBox()

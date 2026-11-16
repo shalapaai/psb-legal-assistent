@@ -71,6 +71,14 @@ export function sourceApplicabilitySummary(document: Document, state: ContextSta
     hint: comparisons[comparison], warning: comparison !== 'validity_not_established' }
 }
 
+export function applicabilityMatters(document: Document, state: ContextState): boolean {
+  if (document.valid_to) return true
+  if (document.kind === 'law') return state.status === 'ready'
+    && state.context.periods.some(p => ['event', 'specification', 'delivery'].includes(p.role))
+  const note = sourceApplicabilitySummary(document, state)
+  return note.warning || (state.status === 'ready' && note.title !== 'Дата события не установлена')
+}
+
 export function SourceDates({ document, compact = false }: { document: Document; compact?: boolean }) {
   return <dl className={compact ? 'source-dates' : 'document-metadata'}>
     <div><dt>Редакция</dt><dd>{document.version_label ?? 'Редакция не обозначена'}</dd></div>

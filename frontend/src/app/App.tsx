@@ -13,6 +13,13 @@ import { useSourceContexts } from '../features/sources/useSourceContext'
 import type { Answer, Query } from '../shared/contracts'
 import { useViewport } from './useViewport'
 
+const liveExamples = [
+  'Какой срок оплаты у Альфы? Номер договора и точное название поставщика не помню.',
+  'Спецификация к П-17/2024 подписана ровно 01.10.2024. Она уже подпадает под новый адрес?',
+  'Иностранный договор подписываем 22.04.2025. Достаточно только юристов и валютного контроля?',
+  'Какой максимальный срок испытания можно установить главному бухгалтеру?',
+]
+
 export function App() {
   const [scenario, setScenario] = useState(() => {
     const history = readHistory('lease_answered')
@@ -75,9 +82,9 @@ export function App() {
     input.current?.focus()
   }
 
-  function submit() {
-    if (!draft.trim() || chat.pending) return
-    if (chat.send(draft)) setDraft('')
+  function submit(text = draft) {
+    if (!text.trim() || chat.pending) return
+    if (chat.send(text)) setDraft('')
     input.current?.focus()
   }
 
@@ -103,9 +110,9 @@ export function App() {
     <aside className="sidebar" aria-label="Рабочая область">
       <a className="brand" href="./" aria-label="ПСБ — главная"><img className="brand-logo" src={`${import.meta.env.BASE_URL}psb-logo.png`} alt="ПСБ" /></a>
       <header className="topbar"><div><h1>Юридический ассистент</h1></div></header>
-      <button className="new-chat" onClick={() => { chat.reset(); setSource(null); setDraft(''); input.current?.focus() }}><span aria-hidden="true">＋</span> Новый диалог</button>
+      <button className="new-chat" onClick={() => { chat.reset(); setSource(null); setDraft(''); input.current?.focus() }}>Новый диалог</button>
       {chat.chats.some(item => item.turns.length) && <nav className="chat-history" aria-label="История чатов">
-        <span className="chat-history-label">ИСТОРИЯ ЧАТОВ</span>
+        <span className="chat-history-label">История</span>
         {chat.chats.filter(item => item.turns.length).map(item => {
           const title = item.turns[0].query.question
           return <div className="chat-history-row" key={item.id}>
@@ -123,7 +130,7 @@ export function App() {
         })}
       </nav>}
       {chat.storageError && <p className="chat-storage-error" role="status">Не удалось сохранить историю в браузере. Текущие чаты доступны до закрытия страницы.</p>}
-      {fixtureMode && <div className="scenario-label">ПРИМЕРЫ ДЛЯ ПРОСМОТРА</div>}
+      {fixtureMode && <div className="scenario-label">Примеры для просмотра</div>}
       {fixtureMode && <nav className="scenario-nav" aria-label="Примеры ответов">
         {scenarios.map(item => <button key={item.name} aria-current={scenario === item.name ? 'true' : undefined}
           onClick={() => choose(item.name)}><span className={`nav-dot dot-${item.answer.status}`} aria-hidden="true" />{scenarioNames[item.name]}</button>)}
@@ -134,27 +141,22 @@ export function App() {
 
       <main ref={transcript} id="main-content" tabIndex={0} aria-label="Диалог" className={`chat-content ${chat.turns.length ? 'has-conversation' : ''}`}>
         {!chat.turns.length && <section className="welcome" aria-labelledby="welcome-title">
-          <div className="welcome-emblem" aria-hidden="true"><svg width="32" height="32" viewBox="0 0 32 32" fill="none">
-            <g stroke="currentColor" strokeWidth="1.5" strokeLinecap="round" strokeLinejoin="round">
-              <path d="M16 7v19M10 27h12M6 10h20" />
-              <circle cx="16" cy="5" r="2" />
-              <path d="m7 10-4 10h8L7 10Zm18 0-4 10h8l-4-10Z" />
-              <path d="M3 20c.6 2 2 3 4 3s3.4-1 4-3M21 20c.6 2 2 3 4 3s3.4-1 4-3" />
-            </g>
-          </svg></div>
-          <span className="eyebrow">ПОЛОЖЕНИЯ. ОСНОВАНИЯ. ВЫВОДЫ.</span>
-          <h2 id="welcome-title">Разберём ваш<br />юридический вопрос.</h2>
-          <p>Условия договоров, внутренние регламенты и нормы права.<br className="desktop-break" /> Ответы с положениями, которые можно проверить.</p>
-          <div className="selected-example"><span className="example-label">{fixtureMode ? 'ВЫБРАННЫЙ ПРИМЕР' : 'ПРИМЕР ВОПРОСА'}</span><h3>{fixtureMode ? scenarioNames[scenario] : 'Условия договора аренды'}</h3>
-            <button className="example-question" onClick={() => { setDraft(selected.query.question); input.current?.focus() }}>{selected.query.question}<span aria-hidden="true">↗</span></button>
-          </div>
-      <div className="mode-notice" role="note"><span aria-hidden="true">ⓘ</span>
-        {fixtureMode ? 'Ответы подготовлены заранее. Выберите пример: текст вопроса не меняет демонстрационный ответ.' : apiMode === 'live' ? 'Ответы формируются по предоставленной базе знаний. Проверяйте основания и применимость документов.' : 'Сервис ответов ещё не подключён. Демонстрационные ответы отключены.'}</div>
+          <h2 id="welcome-title">Задайте вопрос по документам компании</h2>
+          <p>Договоры, регламенты и статьи законов из базы знаний. У каждого вывода — ссылка на пункт, который можно открыть.</p>
+          {fixtureMode ? <div className="selected-example"><span className="example-label">Выбранный пример: {scenarioNames[scenario]}</span>
+            <button className="example-question" onClick={() => { setDraft(selected.query.question); input.current?.focus() }}>{selected.query.question}</button>
+          </div> : <div className="example-list" role="group" aria-label="Примеры вопросов">
+            {liveExamples.map(question => <button key={question} className="example-card" disabled={apiMode !== 'live'}
+              onClick={() => submit(question)}>{question}</button>)}
+          </div>}
+          {apiMode !== 'live' && <p className="mode-notice" role="note">{fixtureMode
+            ? 'Ответы подготовлены заранее. Выберите пример: текст вопроса не меняет демонстрационный ответ.'
+            : 'Сервис ответов ещё не подключён. Демонстрационные ответы отключены.'}</p>}
         </section>}
         <div className="conversation" aria-label="Текущий диалог" aria-live="polite" aria-relevant="additions text">
           {chat.turns.map((turn, index) => <section className="turn" key={turn.query.request_id}>
             <div className="user-message"><p>{turn.query.question}</p></div>
-            {turn.state === 'loading' && <div className="loading-state" role="status"><span className="loading-dots" aria-hidden="true">•••</span><div>{fixtureMode ? 'Готовим демонстрационный ответ' : 'Готовим ответ по документам'}<small>Можно отменить ожидание</small></div><button onClick={chat.cancel}>Отменить</button></div>}
+            {turn.state === 'loading' && <div className="loading-state" role="status"><span className="loading-dots" aria-hidden="true">•••</span><div>{fixtureMode ? 'Готовим демонстрационный ответ' : 'Ищем положения и готовим ответ'}<small>Обычно 10–30 секунд</small></div><button onClick={chat.cancel}>Отменить</button></div>}
             {turn.state === 'cancelled' && <div className="cancelled-state">Ожидание отменено. Вопрос сохранён.{index === chat.turns.length - 1 && <button className="text-action" onClick={() => chat.retry(turn.query.request_id)}>Повторить вопрос</button>}</div>}
             {turn.answer && <AnswerCard answer={turn.answer} isCurrent={index === chat.turns.length - 1}
               sourceContext={sourceContext(turn.query, turn.answer)}
