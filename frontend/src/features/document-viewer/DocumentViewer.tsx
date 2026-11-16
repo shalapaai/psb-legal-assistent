@@ -26,7 +26,47 @@ export function DocumentViewer({ source, documents, passages, state, close }: {
   const previousFocus = useRef<HTMLElement | null>(null)
   const id = useId()
   const result = useMemo(() => resolveSource(source, documents, passages), [source, documents, passages])
-  const [metadataOpen, setMetadataOpen] = useState(() => !mobile)
+  const [metadataOpen, setMetadataOpen] = useState(false)
+  const [metadataHeight, setMetadataHeight] = useState(() => Math.max(64, window.innerHeight * .32))
+  const [metadataLimit, setMetadataLimit] = useState(400)
+  const metadataDrag = useRef<{ pointerId: number; startY: number; height: number } | null>(null)
+  const resizeMetadata = (height: number) => setMetadataHeight(Math.min(metadataLimit, Math.max(48, height)))
+
+  useLayoutEffect(() => {
+    const panel = dialog.current
+    if (!panel || !metadataOpen) return
+    const measure = () => {
+      const fixed = ['.document-heading', '.document-details > summary', '.document-legend']
+        .reduce((sum, selector) => sum + (panel.querySelector(selector)?.getBoundingClientRect().height ?? 0), 0)
+      setMetadataLimit(Math.max(48, panel.clientHeight - fixed - 120))
+    }
+    measure()
+    const observer = new ResizeObserver(measure)
+    observer.observe(panel)
+    for (const selector of ['.document-heading', '.document-details > summary', '.document-legend']) {
+      const element = panel.querySelector(selector)
+      if (element) observer.observe(element)
+    }
+    return () => observer.disconnect()
+  }, [metadataOpen, result])
+
+  const [panelWidth, setPanelWidth] = useState(() => Math.max(400, window.innerWidth * .39))
+  const drag = useRef<{ pointerId: number; offset: number } | null>(null)
+  const maxPanelWidth = () => Math.max(400, window.innerWidth - 580)
+  const resizePanel = (width: number) => setPanelWidth(Math.min(maxPanelWidth(), Math.max(400, width)))
+
+  useLayoutEffect(() => {
+    const shell = dialog.current?.closest<HTMLElement>('.app-shell')
+    shell?.style.setProperty('--document-width', `${panelWidth}px`)
+    return () => { shell?.style.removeProperty('--document-width') }
+  }, [panelWidth])
+
+  useEffect(() => {
+    const resize = () => setPanelWidth(width => Math.min(Math.max(400, window.innerWidth - 580), width))
+    window.addEventListener('resize', resize)
+    return () => window.removeEventListener('resize', resize)
+  }, [])
+
   const pieces = useMemo(() => {
     if (result.status !== 'ready') return []
     const start = Array.from(result.before).length
@@ -112,6 +152,32 @@ export function DocumentViewer({ source, documents, passages, state, close }: {
         ;(event.shiftKey ? last : first)?.focus()
       }
     }}>
+    {!mobile && <div className="document-resize-handle" role="separator" tabIndex={0}
+      aria-label="Изменить ширину документа" aria-orientation="vertical"
+      aria-valuemin={400} aria-valuemax={maxPanelWidth()} aria-valuenow={Math.round(Math.min(panelWidth, maxPanelWidth()))}
+      onPointerDown={event => {
+        if (event.button !== 0) return
+        event.preventDefault()
+        event.currentTarget.focus({ preventScroll: true })
+        event.currentTarget.setPointerCapture(event.pointerId)
+        drag.current = { pointerId: event.pointerId, offset: event.clientX - dialog.current!.getBoundingClientRect().left }
+      }}
+      onPointerMove={event => {
+        if (drag.current?.pointerId !== event.pointerId) return
+        resizePanel(dialog.current!.getBoundingClientRect().right - event.clientX + drag.current.offset)
+      }}
+      onPointerUp={event => {
+        if (drag.current?.pointerId !== event.pointerId) return
+        drag.current = null
+        event.currentTarget.releasePointerCapture(event.pointerId)
+      }}
+      onLostPointerCapture={() => { drag.current = null }}
+      onKeyDown={event => {
+        if (!['ArrowLeft', 'ArrowRight', 'Home', 'End'].includes(event.key)) return
+        event.preventDefault()
+        resizePanel(event.key === 'Home' ? 400 : event.key === 'End' ? maxPanelWidth()
+          : panelWidth + (event.key === 'ArrowLeft' ? 32 : -32))
+      }} />}
     <header className="document-heading"><div><span className="eyebrow">ПРОВЕРКА ОСНОВАНИЯ</span>
       <h2 id={`${id}-title`}>{result.status === 'ready' ? result.document.title : 'Источник недоступен'}</h2></div>
       <button ref={closeButton} className="close-document" onClick={close} aria-label="Закрыть документ">×</button>
@@ -119,16 +185,40 @@ export function DocumentViewer({ source, documents, passages, state, close }: {
     {result.status === 'ready' ? <>
       <details className="document-details" open={metadataOpen} onToggle={event => setMetadataOpen(event.currentTarget.open)}>
         <summary><span>{sourceApplicabilitySummary(result.document, state).title}</span><small>Даты и сведения об источнике</small></summary>
-        <div className="document-context" tabIndex={0} role="region" aria-label="Сведения о документе">
+        <div className="document-context" style={{ height: Math.min(metadataHeight, metadataLimit), maxHeight: 'none' }} tabIndex={0} role="region" aria-label="Сведения о документе">
           <p className="document-full-title">{result.document.title}</p>
           <p className="document-full-locator">Выбранное основание: {result.passage.locator ?? 'Подтверждающий фрагмент'}</p>
-          <p className="document-file">Файл корпуса: {result.document.source_name}</p>
           <SourceApplicability document={result.document} state={state} />
           <SourceDates document={result.document} />
-          {result.document.applicability && <details className="document-applicability"><summary>Условия применения из документа</summary><p>{result.document.applicability}</p></details>}
+          {result.document.applicability?.trim() && <details className="document-applicability"><summary>Условия применения из документа</summary><p>{result.document.applicability}</p></details>}
         </div>
       </details>
-      <div className="document-selection"><span aria-hidden="true">⌖</span><span className="document-selected-locator">Выбрано: {result.passage.locator ?? 'Подтверждающий фрагмент'}</span></div>
+      {metadataOpen && <div className="document-split-handle" role="separator" tabIndex={0}
+        aria-label="Изменить высоту сведений о дате" aria-orientation="horizontal"
+        aria-valuemin={48} aria-valuemax={Math.round(metadataLimit)} aria-valuenow={Math.round(Math.min(metadataHeight, metadataLimit))}
+        onPointerDown={event => {
+          if (event.button !== 0) return
+          event.preventDefault()
+          event.currentTarget.focus({ preventScroll: true })
+          event.currentTarget.setPointerCapture(event.pointerId)
+          metadataDrag.current = { pointerId: event.pointerId, startY: event.clientY, height: Math.min(metadataHeight, metadataLimit) }
+        }}
+        onPointerMove={event => {
+          const drag = metadataDrag.current
+          if (drag?.pointerId === event.pointerId) resizeMetadata(drag.height + event.clientY - drag.startY)
+        }}
+        onPointerUp={event => {
+          if (metadataDrag.current?.pointerId !== event.pointerId) return
+          metadataDrag.current = null
+          event.currentTarget.releasePointerCapture(event.pointerId)
+        }}
+        onLostPointerCapture={() => { metadataDrag.current = null }}
+        onKeyDown={event => {
+          if (!['ArrowUp', 'ArrowDown', 'Home', 'End'].includes(event.key)) return
+          event.preventDefault()
+          resizeMetadata(event.key === 'Home' ? 48 : event.key === 'End' ? metadataLimit
+            : Math.min(metadataHeight, metadataLimit) + (event.key === 'ArrowDown' ? 24 : -24))
+        }} />}
       {(counts.parent + counts.condition + counts.editorial) > 0 &&
         <div className="document-legend" role="group" aria-label="Контекст основания в тексте">
           {(['selected', 'parent', 'condition', 'editorial'] as const)
@@ -143,7 +233,6 @@ export function DocumentViewer({ source, documents, passages, state, close }: {
           : piece.kind === 'plain' ? <Fragment key={index}>{piece.text}</Fragment>
           : <span key={index} className={`context-${piece.kind}`} data-context={piece.kind}>{piece.text}</span>)}</pre>
       </div>
-      <footer className="document-footer">Полный исходный текст · TXT<span>Выделено основание ответа</span></footer>
     </> : <div className="document-error" role="alert"><span aria-hidden="true">ⓘ</span><p>{result.message}</p>
       <button className="action-button" onClick={close}>Вернуться к ответу</button></div>}
   </dialog>

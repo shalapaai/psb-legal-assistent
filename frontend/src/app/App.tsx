@@ -1,9 +1,10 @@
-import { useEffect, useRef, useState } from 'react'
+import { useEffect, useLayoutEffect, useRef, useState } from 'react'
 import { scenarioNames, scenarios } from '../mocks/catalog'
 import { fixtureMode } from '../features/chat/api'
 import { apiMode } from '../shared/api/config'
 import { sourceCatalog } from '../shared/api/sources'
 import { useChat } from '../features/chat/useChat'
+import { readHistory } from '../features/chat/history'
 import { AnswerCard } from '../features/chat/AnswerCard'
 import { followUp } from '../features/chat/follow-up'
 import { DocumentViewer } from '../features/document-viewer/DocumentViewer'
@@ -13,7 +14,11 @@ import type { Answer, Query } from '../shared/contracts'
 import { useViewport } from './useViewport'
 
 export function App() {
-  const [scenario, setScenario] = useState('lease_answered')
+  const [scenario, setScenario] = useState(() => {
+    const history = readHistory('lease_answered')
+    const saved = history.chats.find(chat => chat.id === history.activeId)?.scenario
+    return scenarios.some(item => item.name === saved) ? saved! : 'lease_answered'
+  })
   const [draft, setDraft] = useState('')
   const [source, setSource] = useState<{ reference: SourceReference; trigger: HTMLElement; query: Query; answer: Answer } | null>(null)
   const chat = useChat(scenario)
@@ -25,6 +30,36 @@ export function App() {
   const catalog = sourceCatalog()
   const last = chat.turns.at(-1)
   const next = last?.answer ? followUp(last.answer) : null
+
+  useLayoutEffect(() => {
+    const field = input.current
+    if (!field) return
+    const resize = () => {
+      field.style.height = '0px'
+      const styles = getComputedStyle(field)
+      const limit = parseFloat(styles.maxHeight)
+      const minimum = parseFloat(styles.minHeight)
+      const height = Math.max(minimum, Math.min(field.scrollHeight, limit))
+      field.style.height = `${height}px`
+      field.style.overflowY = field.scrollHeight > height ? 'auto' : 'hidden'
+    }
+    resize()
+    let width = field.clientWidth
+    const observer = new ResizeObserver(() => {
+      if (field.clientWidth !== width) {
+        width = field.clientWidth
+        resize()
+      }
+    })
+    observer.observe(field)
+    window.addEventListener('resize', resize)
+    window.visualViewport?.addEventListener('resize', resize)
+    return () => {
+      observer.disconnect()
+      window.removeEventListener('resize', resize)
+      window.visualViewport?.removeEventListener('resize', resize)
+    }
+  }, [draft])
 
   // Adapted from Alfa's AskPanel: scroll the transcript, keeping the composer fixed.
   useEffect(() => {
@@ -66,20 +101,37 @@ export function App() {
 
   return <div ref={shell} className={`app-shell ${source ? 'with-document' : ''}`}>
     <aside className="sidebar" aria-label="Рабочая область">
-      <a className="brand" href="./" aria-label="ПСБ — главная"><span className="brand-symbol" aria-hidden="true">П</span><span>ПСБ<span className="brand-divider">/</span><small>Право</small></span></a>
+      <a className="brand" href="./" aria-label="ПСБ — главная"><img className="brand-logo" src={`${import.meta.env.BASE_URL}psb-logo.png`} alt="ПСБ" /></a>
+      <header className="topbar"><div><h1>Юридический ассистент</h1></div></header>
       <button className="new-chat" onClick={() => { chat.reset(); setSource(null); setDraft(''); input.current?.focus() }}><span aria-hidden="true">＋</span> Новый диалог</button>
+      {chat.chats.some(item => item.turns.length) && <nav className="chat-history" aria-label="История чатов">
+        <span className="chat-history-label">ИСТОРИЯ ЧАТОВ</span>
+        {chat.chats.filter(item => item.turns.length).map(item => {
+          const title = item.turns[0].query.question
+          return <div className="chat-history-row" key={item.id}>
+            <button className="chat-history-item" aria-current={item.id === chat.activeId ? 'true' : undefined}
+              title={title} onClick={() => {
+                chat.activate(item.id); setScenario(item.scenario); setSource(null); setDraft('')
+              }}>{title}</button>
+            <button className="chat-history-delete" aria-label={`Удалить чат: ${title}`} onClick={() => {
+              const active = item.id === chat.activeId
+              const next = chat.chats.find(other => other.id !== item.id)
+              chat.remove(item.id)
+              if (active) { if (next) setScenario(next.scenario); setSource(null); setDraft('') }
+            }}>×</button>
+          </div>
+        })}
+      </nav>}
+      {chat.storageError && <p className="chat-storage-error" role="status">Не удалось сохранить историю в браузере. Текущие чаты доступны до закрытия страницы.</p>}
       {fixtureMode && <div className="scenario-label">ПРИМЕРЫ ДЛЯ ПРОСМОТРА</div>}
       {fixtureMode && <nav className="scenario-nav" aria-label="Примеры ответов">
         {scenarios.map(item => <button key={item.name} aria-current={scenario === item.name ? 'true' : undefined}
           onClick={() => choose(item.name)}><span className={`nav-dot dot-${item.answer.status}`} aria-hidden="true" />{scenarioNames[item.name]}</button>)}
       </nav>}
-      <div className="sidebar-bottom"><span className="workspace-monogram" aria-hidden="true">ЮО</span><div>Юридический отдел<small>Рабочая область</small></div></div>
+
     </aside>
     <div className="workspace">
-      <header className="topbar"><div><span className="eyebrow">РАБОТА С ДОКУМЕНТАМИ</span><h1>Юридический ассистент</h1></div>
-        <span className={`mode-badge ${apiMode === 'unconfigured' ? 'mode-disabled' : ''}`}><span aria-hidden="true" />{fixtureMode ? 'Демонстрация' : apiMode === 'live' ? 'По документам базы' : 'Сервис не подключён'}</span></header>
-      <div className="mode-notice" role="note"><span aria-hidden="true">ⓘ</span>
-        {fixtureMode ? 'Ответы подготовлены заранее. Выберите пример: текст вопроса не меняет демонстрационный ответ.' : apiMode === 'live' ? 'Ответы формируются по предоставленной базе знаний. Проверяйте основания и применимость документов.' : 'Сервис ответов ещё не подключён. Демонстрационные ответы отключены.'}</div>
+
       <main ref={transcript} id="main-content" tabIndex={0} aria-label="Диалог" className={`chat-content ${chat.turns.length ? 'has-conversation' : ''}`}>
         {!chat.turns.length && <section className="welcome" aria-labelledby="welcome-title">
           <div className="welcome-emblem" aria-hidden="true"><svg width="31" height="34" viewBox="0 0 31 34" fill="none"><path d="M15.5 2v27M5 8h21M7 8l-5 11h10L7 8Zm17 0-5 11h10L24 8ZM9 32h13" stroke="currentColor" strokeWidth="1.6" strokeLinecap="round" strokeLinejoin="round" /></svg></div>
@@ -89,11 +141,12 @@ export function App() {
           <div className="selected-example"><span className="example-label">{fixtureMode ? 'ВЫБРАННЫЙ ПРИМЕР' : 'ПРИМЕР ВОПРОСА'}</span><h3>{fixtureMode ? scenarioNames[scenario] : 'Условия договора аренды'}</h3>
             <button className="example-question" onClick={() => { setDraft(selected.query.question); input.current?.focus() }}>{selected.query.question}<span aria-hidden="true">↗</span></button>
           </div>
-          <div className="welcome-footnote"><span aria-hidden="true">⌑</span> Основания остаются рядом с каждым ответом</div>
+      <div className="mode-notice" role="note"><span aria-hidden="true">ⓘ</span>
+        {fixtureMode ? 'Ответы подготовлены заранее. Выберите пример: текст вопроса не меняет демонстрационный ответ.' : apiMode === 'live' ? 'Ответы формируются по предоставленной базе знаний. Проверяйте основания и применимость документов.' : 'Сервис ответов ещё не подключён. Демонстрационные ответы отключены.'}</div>
         </section>}
         <div className="conversation" aria-label="Текущий диалог" aria-live="polite" aria-relevant="additions text">
           {chat.turns.map((turn, index) => <section className="turn" key={turn.query.request_id}>
-            <div className="user-message"><span className="message-author">ВЫ</span><p>{turn.query.question}</p></div>
+            <div className="user-message"><p>{turn.query.question}</p></div>
             {turn.state === 'loading' && <div className="loading-state" role="status"><span className="loading-dots" aria-hidden="true">•••</span><div>{fixtureMode ? 'Готовим демонстрационный ответ' : 'Готовим ответ по документам'}<small>Можно отменить ожидание</small></div><button onClick={chat.cancel}>Отменить</button></div>}
             {turn.state === 'cancelled' && <div className="cancelled-state">Ожидание отменено. Вопрос сохранён.{index === chat.turns.length - 1 && <button className="text-action" onClick={() => chat.retry(turn.query.request_id)}>Повторить вопрос</button>}</div>}
             {turn.answer && <AnswerCard answer={turn.answer} isCurrent={index === chat.turns.length - 1}
@@ -111,9 +164,9 @@ export function App() {
               event.preventDefault(); submit()
             }
           }} />
-        <div className="composer-bottom"><span>Enter — отправить <span className="shortcut-divider">·</span> Shift + Enter — новая строка</span>
+        <div className="composer-bottom">
           <button className="send-button" type="submit" disabled={!draft.trim() || chat.pending} aria-label="Отправить вопрос"><span aria-hidden="true">↑</span></button></div>
-      </form><p className="composer-disclaimer">Проверяйте положения и применимость документов перед принятием решения.</p></footer>
+      </form></footer>
     </div>
     {source && <DocumentViewer source={source.reference} documents={catalog.documents}
       passages={catalog.passages} state={sourceContext(source.query, source.answer)} close={closeSource} />}
