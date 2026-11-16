@@ -117,7 +117,7 @@ export function useChat(scenario: string) {
     }
   }
 
-  function send(question: string, eventDate: string | null = null) {
+  function send(question: string, eventDate: string | null = null, documentIds: string[] = []) {
     if (!question.trim() || active.current) return false
     const history: Query['history'] = currentTurns.current.flatMap(turn => turn.state === 'complete'
       && turn.answer && turn.answer.status !== 'technical_error'
@@ -125,7 +125,7 @@ export function useChat(scenario: string) {
         { role: 'assistant' as const, content: turn.answer.answer_text }]
       : [])
     const query: Query = { request_id: crypto.randomUUID(), question: question.trim(),
-      history, event_date: eventDate, document_ids: [] }
+      history, event_date: eventDate, document_ids: documentIds }
     while (query.history.length && new TextEncoder().encode(JSON.stringify(query)).length > 100_000) {
       query.history.splice(0, 2)
     }

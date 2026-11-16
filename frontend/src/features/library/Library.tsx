@@ -50,7 +50,7 @@ function List() {
   </>
 }
 
-function Reader({ id }: { id: string }) {
+function Reader({ id, onAsk }: { id: string; onAsk: (id: string) => void }) {
   const [attempt, setAttempt] = useState(0)
   const document = useLoaded<Document>(signal => loadDocument(id, signal), id, attempt)
   return <>
@@ -62,14 +62,17 @@ function Reader({ id }: { id: string }) {
       <p className="library-kind">{documentKind(document.value)}{document.value.valid_to ? " · утратил силу" : ""}</p>
       <SourceDates document={document.value} compact />
       {document.value.applicability && <p className="library-applicability">{document.value.applicability}</p>}
-      <p><a className="library-original" href={`/api/documents/${encodeURIComponent(id)}/original`} target="_blank" rel="noreferrer">Открыть исходный текст</a></p>
+      <p className="library-actions">
+        <button className="action-button" onClick={() => onAsk(id)}>Спросить по этому документу</button>
+        <a className="library-original" href={`/api/documents/${encodeURIComponent(id)}/original`} target="_blank" rel="noreferrer">Открыть исходный текст</a>
+      </p>
       <pre className="library-text" tabIndex={0} aria-label="Полный текст документа">{document.value.text}</pre>
     </article>}
   </>
 }
 
-export function Library({ documentId }: { documentId: string | null }) {
+export function Library({ documentId, onAsk }: { documentId: string | null; onAsk: (id: string) => void }) {
   return <main id="main-content" className="library" aria-label="База документов">
-    {documentId ? <Reader id={documentId} /> : <List />}
+    {documentId ? <Reader id={documentId} onAsk={onAsk} /> : <List />}
   </main>
 }

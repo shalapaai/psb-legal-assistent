@@ -1,4 +1,5 @@
 import { expect, test, type Page } from '@playwright/test'
+import { serviceReady } from './helpers/service'
 import { readFileSync } from 'node:fs'
 import type { Answer, Query } from '../src/shared/contracts'
 
@@ -198,3 +199,5 @@ test('reset during a retry rejects its late answer and starts a new clarificatio
   expect(queries[2].document_ids).toEqual([])
   expect(queries[2].request_id).not.toBe(queries[1].request_id)
 })
+
+serviceReady()

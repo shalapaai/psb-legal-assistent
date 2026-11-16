@@ -1,4 +1,5 @@
 import { expect, test, type Page } from '@playwright/test'
+import { serviceReady } from './helpers/service'
 
 const meta = { source_name: 'файл.txt', version_label: null, valid_from: null, valid_to: null,
   signed_at: null, snapshot_date: null, applicability: null }
@@ -86,3 +87,5 @@ test('the event date goes into the Query, is shown with the question and is clea
   await page.getByRole('button', { name: 'Новый диалог' }).click()
   await expect(page.getByLabel('Дата события')).toHaveValue('')
 })
+
+serviceReady()

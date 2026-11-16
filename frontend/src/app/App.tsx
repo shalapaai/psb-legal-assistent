@@ -12,6 +12,8 @@ import type { SourceReference } from '../features/sources/resolveSource'
 import { useSourceContexts } from '../features/sources/useSourceContext'
 import type { Answer, Query } from '../shared/contracts'
 import { Library } from '../features/library/Library'
+import { useDocumentList } from '../features/library/useDocumentList'
+import { useServiceStatus } from '../features/service/useServiceStatus'
 import { formatSourceDate } from '../features/sources/SourceApplicability'
 import { useViewport } from './useViewport'
 
@@ -36,6 +38,9 @@ export function App() {
   })
   const [draft, setDraft] = useState('')
   const [eventDate, setEventDate] = useState('')
+  const [scope, setScope] = useState('')
+  const documents = useDocumentList()
+  const [service, recheck] = useServiceStatus()
   const [library, setLibrary] = useState(readRoute)
   const [source, setSource] = useState<{ reference: SourceReference; trigger: HTMLElement; query: Query; answer: Answer } | null>(null)
   const chat = useChat(scenario)
@@ -100,12 +105,18 @@ export function App() {
     setScenario(name)
     setDraft('')
     setEventDate('')
+    setScope('')
     input.current?.focus()
+  }
+
+  function askAbout(documentId: string) {
+    chat.reset(); setSource(null); setDraft(''); setEventDate(''); setScope(documentId)
+    window.location.hash = '#/'
   }
 
   function submit(text = draft) {
     if (!text.trim() || chat.pending) return
-    if (chat.send(text, eventDate || null)) setDraft('')
+    if (chat.send(text, eventDate || null, scope ? [scope] : [])) setDraft('')
     input.current?.focus()
   }
 
@@ -131,7 +142,7 @@ export function App() {
     <aside className="sidebar" aria-label="Рабочая область">
       <a className="brand" href="./" aria-label="ПСБ — главная"><img className="brand-logo" src={`${import.meta.env.BASE_URL}psb-logo.png`} alt="ПСБ" /></a>
       <header className="topbar"><div><h1>Юридический ассистент</h1></div></header>
-      <button className="new-chat" onClick={() => { showChat(); chat.reset(); setSource(null); setDraft(''); setEventDate(''); input.current?.focus() }}>Новый диалог</button>
+      <button className="new-chat" onClick={() => { showChat(); chat.reset(); setSource(null); setDraft(''); setEventDate(''); setScope(''); input.current?.focus() }}>Новый диалог</button>
       {apiMode === 'live' && <a className="library-link" href="#/documents" aria-current={library !== false ? 'page' : undefined}>База документов</a>}
       {chat.chats.some(item => item.turns.length) && <nav className="chat-history" aria-label="История чатов">
         <span className="chat-history-label">История</span>
@@ -140,13 +151,13 @@ export function App() {
           return <div className="chat-history-row" key={item.id}>
             <button className="chat-history-item" aria-current={item.id === chat.activeId ? 'true' : undefined}
               title={title} onClick={() => {
-                showChat(); chat.activate(item.id); setScenario(item.scenario); setSource(null); setDraft(''); setEventDate('')
+                showChat(); chat.activate(item.id); setScenario(item.scenario); setSource(null); setDraft(''); setEventDate(''); setScope('')
               }}>{title}</button>
             <button className="chat-history-delete" aria-label={`Удалить чат: ${title}`} onClick={() => {
               const active = item.id === chat.activeId
               const next = chat.chats.find(other => other.id !== item.id)
               chat.remove(item.id)
-              if (active) { if (next) setScenario(next.scenario); setSource(null); setDraft(''); setEventDate('') }
+              if (active) { if (next) setScenario(next.scenario); setSource(null); setDraft(''); setEventDate(''); setScope('') }
             }}>×</button>
           </div>
         })}
@@ -161,7 +172,7 @@ export function App() {
     </aside>
     <div className="workspace">
 
-      {library !== false && <Library documentId={library} />}
+      {library !== false && <Library documentId={library} onAsk={askAbout} />}
       {library === false && <main ref={transcript} id="main-content" tabIndex={0} aria-label="Диалог" className={`chat-content ${chat.turns.length ? 'has-conversation' : ''}`}>
         {!chat.turns.length && <section className="welcome" aria-labelledby="welcome-title">
           <h2 id="welcome-title">Задайте вопрос по документам компании</h2>
@@ -179,6 +190,7 @@ export function App() {
         <div className="conversation" aria-label="Текущий диалог" aria-live="polite" aria-relevant="additions text">
           {chat.turns.map((turn, index) => <section className="turn" key={turn.query.request_id}>
             <div className="user-message"><p>{turn.query.question}</p>
+              {turn.query.document_ids.length > 0 && <small>Только: {documents.find(item => item.document_id === turn.query.document_ids[0])?.title ?? 'выбранный документ'}</small>}
               {turn.query.event_date && <small>Дата события: {formatSourceDate(turn.query.event_date)}</small>}</div>
             {turn.state === 'loading' && <div className="loading-state" role="status"><span className="loading-dots" aria-hidden="true">•••</span><div>{fixtureMode ? 'Готовим демонстрационный ответ' : 'Ищем положения и готовим ответ'}<small>Обычно 10–30 секунд</small></div><button onClick={chat.cancel}>Отменить</button></div>}
             {turn.state === 'cancelled' && <div className="cancelled-state">Ожидание отменено. Вопрос сохранён.{index === chat.turns.length - 1 && <button className="text-action" onClick={() => chat.retry(turn.query.request_id)}>Повторить вопрос</button>}</div>}
@@ -189,7 +201,10 @@ export function App() {
           </section>)}
         </div>
       </main>}
-      {library === false && <footer className="composer-area"><form className="composer" onSubmit={event => { event.preventDefault(); submit() }}>
+      {library === false && <footer className="composer-area">
+        {service === 'no-model' && <p className="service-notice" role="status">Модель не подключена: на сервере не заданы LLM_BASE_URL, LLM_API_KEY и LLM_MODEL. Документы доступны, но вопросы пока не работают.</p>}
+        {service === 'unreachable' && <p className="service-notice" role="status">Сервис ответов не отвечает. Проверьте, что API запущен. <button type="button" className="text-action" onClick={recheck}>Проверить снова</button></p>}
+        <form className="composer" onSubmit={event => { event.preventDefault(); submit() }}>
         <label className="sr-only" htmlFor="question">Ваш юридический вопрос</label>
         <textarea ref={input} id="question" rows={2} maxLength={12000} placeholder={next?.placeholder ?? 'Задайте юридический вопрос…'} value={draft}
           onChange={event => setDraft(event.target.value)} onKeyDown={event => {
@@ -198,9 +213,21 @@ export function App() {
             }
           }} />
         <div className="composer-bottom">
-          {apiMode === 'live' && <label className="event-date"><span>Дата события</span>
-            <input type="date" value={eventDate} min="2000-01-01" max="2099-12-31" onChange={event => setEventDate(event.target.value)} /></label>}
-          <button className="send-button" type="submit" disabled={!draft.trim() || chat.pending} aria-label="Отправить вопрос"><span aria-hidden="true">↑</span></button></div>
+          {apiMode === 'live' && <div className="composer-options">
+            <label className="option"><span>Где искать</span>
+              <select value={scope} onChange={event => setScope(event.target.value)}>
+                <option value="">Вся база документов</option>
+                {(['company', 'law'] as const).map(kind => <optgroup key={kind} label={kind === 'company' ? 'Документы компании' : 'Законы'}>
+                  {documents.filter(item => item.kind === kind).map(item => <option key={item.document_id} value={item.document_id}>{item.title}</option>)}
+                </optgroup>)}
+              </select></label>
+            <label className="option"><span>Дата события</span>
+              <input type="date" value={eventDate} min="2000-01-01" max="2099-12-31" onChange={event => setEventDate(event.target.value)} /></label>
+            {eventDate && <button type="button" className="text-action" onClick={() => setEventDate('')}>Сбросить дату</button>}
+          </div>}
+          <button className="send-button" type="submit" disabled={!draft.trim() || chat.pending || service === 'no-model'} aria-label="Отправить вопрос">
+            <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
+              <polyline points="9 10 4 15 9 20" /><path d="M20 4v7a4 4 0 0 1-4 4H4" /></svg></button></div>
       </form></footer>}
     </div>
     {source && <DocumentViewer source={source.reference} documents={catalog.documents}

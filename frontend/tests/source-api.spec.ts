@@ -1,4 +1,5 @@
 import { expect, test, type Page } from '@playwright/test'
+import { serviceReady } from './helpers/service'
 import { readFileSync } from 'node:fs'
 import type { Answer, Document, Passage } from '../src/shared/contracts'
 
@@ -119,3 +120,5 @@ test('bad HTTP date on a later answer cannot crash the viewer or overwrite old s
   await expect(page.getByRole('dialog').locator('mark')).toHaveText(fixture.answer.sources[1].quote)
   expect(errors).toEqual([])
 })
+
+serviceReady()

@@ -223,17 +223,33 @@ h1 { margin: 7px 0 0; font-size: 18px; font-weight: 550; letter-spacing: -.35px;
   .source-card blockquote { margin-left: 34px; }
 }
 .sources .source-applicability h3 { text-transform: none; letter-spacing: normal; font-size: 12px; margin: 0 0 4px; }
-.composer:has(textarea:focus-visible) { outline: 3px solid #b3602b; outline-offset: 3px; }
+.composer:has(textarea:focus-visible) { outline: 2px solid #4f7755; outline-offset: 2px; }
 .app-shell[data-compact-height] .chat-history, .app-shell[data-compact-height] .sidebar .topbar { display: none; }
 .library-link { display: block; margin-top: 6px; padding: 10px 14px; border-radius: 9px; font-size: 13px; text-decoration: none; color: #2b3a42; }
 .library-link:hover { background: #e7ece6; }
 .library-link[aria-current] { background: #e1e8e0; font-weight: 600; }
 .user-message small { display: block; margin-top: 6px; font-size: 12px; color: #5d6964; }
-.composer-bottom { gap: 14px; }
-.event-date { display: flex; align-items: center; gap: 8px; font-size: 12px; color: #5d6964; }
-.event-date input { font: inherit; font-size: 13px; color: #1f2b33; border: 1px solid #dde2de; border-radius: 6px; padding: 5px 8px; background: #fff; min-height: 34px; }
-.event-date input:focus-visible { outline-offset: 2px; }
 @media (max-width: 640px) {
-  .event-date span { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0, 0, 0, 0); white-space: nowrap; }
-  .event-date input { min-height: 44px; }
+    }
+
+.composer { flex-direction: column; align-items: stretch; gap: 10px; }
+.composer-bottom { width: 100%; justify-content: space-between; align-items: flex-end; gap: 14px; }
+.composer-options { display: flex; flex-wrap: wrap; align-items: flex-end; gap: 8px 14px; min-width: 0; }
+.option { display: flex; flex-direction: column; gap: 4px; min-width: 0; font-size: 12px; color: #5d6964; }
+.option select, .option input { font: inherit; font-size: 13px; color: #1f2b33; min-height: 36px; padding: 6px 10px; border: 1px solid #dde2de; border-radius: 8px; background: #fff; color-scheme: light; }
+.option select { max-width: 230px; text-overflow: ellipsis; padding-right: 6px; }
+.option input[type="date"] { min-width: 150px; }
+.option select:hover, .option input:hover { border-color: #b9c4bd; }
+.option select:focus-visible, .option input:focus-visible { outline-offset: 2px; }
+.composer-options .text-action { min-height: 36px; align-self: flex-end; padding: 0 2px; }
+.send-button { display: grid; place-items: center; flex: none; }
+.service-notice { margin: 0 0 8px; padding: 10px 14px; border-left: 2px solid #c8ae7e; font-size: 13px; line-height: 1.55; color: #6b5532; }
+.app-shell[data-compact-height] .composer { flex-direction: row; align-items: center; }
+.app-shell[data-compact-height] .composer-bottom { width: auto; }
+.app-shell[data-compact-height] .composer-options, .app-shell[data-compact-height] .service-notice { display: none; }
+@media (max-width: 640px) {
+  .option select { max-width: 100%; }
+  .composer-options { flex: 1; }
+  .option { flex: 1 1 140px; }
+  .option input[type="date"] { min-width: 0; width: 100%; }
 }

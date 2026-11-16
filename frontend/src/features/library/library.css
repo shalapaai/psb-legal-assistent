@@ -19,3 +19,5 @@
   .library { padding: 24px 19px 40px; }
   .library h2 { font-size: 19px; }
 }
+.library-actions { display: flex; flex-wrap: wrap; align-items: center; gap: 12px 20px; margin: 4px 0 0; }
+.library-actions .action-button { margin-top: 0; }

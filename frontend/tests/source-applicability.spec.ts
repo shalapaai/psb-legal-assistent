@@ -1,4 +1,5 @@
 import { expect, test, type Page } from '@playwright/test'
+import { serviceReady } from './helpers/service'
 import type { Answer, Document, Query } from '../src/shared/contracts'
 import type { PeriodState, SourceContext } from '../src/shared/api/source-context'
 
@@ -235,3 +236,5 @@ test('a period crossing an edition change asks for precision rather than showing
   await expect(page.locator('.source-card')).toContainText('нужна более точная дата')
   await expect(page.locator('.source-card')).not.toContainText('Историческая основа ответа')
 })
+
+serviceReady()
